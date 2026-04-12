@@ -1,18 +1,21 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { cn } from "../../lib/cn.js";
-import { roleColors, statusIndicator, type OrgAgent } from "./types.js";
+import { statusIndicator, type OrgAgent, type NodeColorSet } from "./types.js";
 
 interface AgentNodeData {
   [key: string]: unknown;
   agent: OrgAgent;
   compact: boolean;
+  colors: NodeColorSet;
+  highlighted: boolean;
+  selected: boolean;
+  dimmed: boolean;
 }
 type AgentNodeType = Node<AgentNodeData, "agentNode">;
 
 function AgentNodeComponent({ data }: NodeProps<AgentNodeType>) {
-  const { agent, compact } = data;
-  const colors = roleColors[agent.role] ?? roleColors.engineer;
+  const { agent, compact, colors, highlighted, selected, dimmed } = data;
   const status = statusIndicator[agent.status] ?? statusIndicator.idle;
 
   const initials = agent.name
@@ -22,14 +25,23 @@ function AgentNodeComponent({ data }: NodeProps<AgentNodeType>) {
     .slice(0, 2)
     .toUpperCase();
 
+  const opacity = dimmed ? 0.35 : 1;
+
   if (compact) {
     return (
       <div
-        className="rounded-lg border px-3 py-2 shadow-sm cursor-pointer select-none"
+        className={cn(
+          "rounded-lg border px-3 py-2 shadow-sm cursor-pointer select-none transition-all duration-200",
+          selected && "ring-2 ring-offset-1",
+          highlighted && !selected && "ring-1 ring-offset-1",
+        )}
         style={{
           borderColor: colors.border,
           backgroundColor: colors.bg,
           minWidth: 140,
+          opacity,
+          ...(selected ? { boxShadow: `0 0 0 2px ${colors.border}` } : {}),
+          ...(highlighted && !selected ? { boxShadow: `0 0 0 1px ${colors.border}` } : {}),
         }}
       >
         <Handle type="target" position={Position.Top} className="!bg-gray-300 !w-2 !h-2 !border-0" />
@@ -55,11 +67,14 @@ function AgentNodeComponent({ data }: NodeProps<AgentNodeType>) {
     <div
       className={cn(
         "rounded-xl border-2 bg-white shadow-md cursor-pointer select-none",
-        "hover:shadow-lg transition-shadow duration-200",
+        "hover:shadow-lg transition-all duration-200",
       )}
       style={{
         borderColor: colors.border,
         minWidth: 200,
+        opacity,
+        ...(selected ? { boxShadow: `0 0 0 3px ${colors.border}40, 0 4px 12px ${colors.border}30` } : {}),
+        ...(highlighted && !selected ? { boxShadow: `0 0 0 2px ${colors.border}25, 0 2px 8px ${colors.border}15` } : {}),
       }}
     >
       <Handle type="target" position={Position.Top} className="!bg-gray-300 !w-2.5 !h-2.5 !border-0" />
@@ -94,12 +109,19 @@ function AgentNodeComponent({ data }: NodeProps<AgentNodeType>) {
           {agent.title && (
             <p className="text-xs text-gray-500 truncate">{agent.title}</p>
           )}
-          <span
-            className="inline-block mt-0.5 px-1.5 py-px rounded text-[10px] font-medium uppercase tracking-wide"
-            style={{ backgroundColor: colors.bg, color: colors.text }}
-          >
-            {agent.role}
-          </span>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span
+              className="inline-block px-1.5 py-px rounded text-[10px] font-medium uppercase tracking-wide"
+              style={{ backgroundColor: colors.bg, color: colors.text }}
+            >
+              {agent.role}
+            </span>
+            {agent.department && (
+              <span className="text-[10px] text-gray-400 truncate">
+                {agent.department}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

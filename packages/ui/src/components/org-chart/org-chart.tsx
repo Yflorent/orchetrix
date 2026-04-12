@@ -22,8 +22,13 @@ import "@xyflow/react/dist/style.css";
 import { cn } from "../../lib/cn.js";
 import { AgentNode } from "./agent-node.js";
 import { HierarchyEdge } from "./hierarchy-edge.js";
-import { layoutAgents } from "./utils.js";
-import { roleColors, type OrgChartProps, type OrgAgent } from "./types.js";
+import { layoutAgents, getAncestorPath, getHighlightedEdges } from "./utils.js";
+import {
+  buildDepartmentColors,
+  getNodeColors,
+  type OrgChartProps,
+  type OrgAgent,
+} from "./types.js";
 
 const nodeTypes: NodeTypes = { agentNode: AgentNode };
 const edgeTypes: EdgeTypes = { hierarchyEdge: HierarchyEdge };
@@ -32,9 +37,17 @@ export function OrgChart({
   agents,
   onAgentClick,
   onHierarchyChange,
+  selectedAgentId: controlledSelectedId,
+  onSelectionChange,
+  colorMode = "role",
   className,
   compact = false,
 }: OrgChartProps) {
+  const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
+  const selectedAgentId = controlledSelectedId !== undefined ? controlledSelectedId : internalSelectedId;
+
+  const departmentColors = useMemo(() => buildDepartmentColors(agents), [agents]);
+
   const { nodes: initialNodes, edges: initialEdges } = useMemo(
     () => layoutAgents(agents, compact),
     [agents, compact],
@@ -44,19 +57,89 @@ export function OrgChart({
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [draggedAgentId, setDraggedAgentId] = useState<string | null>(null);
 
+  const ancestorPath = useMemo(
+    () => getAncestorPath(selectedAgentId, agents),
+    [selectedAgentId, agents],
+  );
+
+  const highlightedEdgeIds = useMemo(
+    () => getHighlightedEdges(ancestorPath, agents),
+    [ancestorPath, agents],
+  );
+
+  const hasSelection = selectedAgentId != null;
+
   useEffect(() => {
     const { nodes: n, edges: e } = layoutAgents(agents, compact);
     setNodes(n);
     setEdges(e);
   }, [agents, compact, setNodes, setEdges]);
 
+  useEffect(() => {
+    setNodes((prev) =>
+      prev.map((node) => {
+        const agent = (node.data as { agent: OrgAgent }).agent;
+        const colors = getNodeColors(agent, colorMode, departmentColors);
+        const isInPath = ancestorPath.has(node.id);
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            colors,
+            highlighted: isInPath && node.id !== selectedAgentId,
+            selected: node.id === selectedAgentId,
+            dimmed: hasSelection && !isInPath,
+          },
+        };
+      }),
+    );
+  }, [selectedAgentId, ancestorPath, hasSelection, colorMode, departmentColors, setNodes]);
+
+  useEffect(() => {
+    setEdges((prev) =>
+      prev.map((edge) => {
+        const isHighlighted = highlightedEdgeIds.has(edge.id);
+        const selectedAgent = selectedAgentId ? agents.find((a) => a.id === selectedAgentId) : null;
+        const highlightColor = selectedAgent
+          ? getNodeColors(selectedAgent, colorMode, departmentColors).border
+          : "#6366f1";
+        return {
+          ...edge,
+          data: {
+            ...edge.data,
+            highlighted: isHighlighted,
+            dimmed: hasSelection && !isHighlighted,
+            highlightColor,
+          },
+          animated: !hasSelection || isHighlighted,
+        };
+      }),
+    );
+  }, [highlightedEdgeIds, hasSelection, selectedAgentId, agents, colorMode, departmentColors, setEdges]);
+
+  const handleSelect = useCallback(
+    (agentId: string | null) => {
+      if (controlledSelectedId === undefined) {
+        setInternalSelectedId(agentId);
+      }
+      onSelectionChange?.(agentId);
+    },
+    [controlledSelectedId, onSelectionChange],
+  );
+
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       const agent = (node.data as { agent: OrgAgent }).agent;
+      const newId = selectedAgentId === node.id ? null : node.id;
+      handleSelect(newId);
       onAgentClick?.(agent);
     },
-    [onAgentClick],
+    [onAgentClick, selectedAgentId, handleSelect],
   );
+
+  const onPaneClick = useCallback(() => {
+    handleSelect(null);
+  }, [handleSelect]);
 
   const onNodeDragStart = useCallback(
     (_: React.MouseEvent, node: Node) => {
@@ -115,19 +198,24 @@ export function OrgChart({
     event.dataTransfer.dropEffect = "move";
   }, []);
 
-  const minimapNodeColor = useCallback((node: Node) => {
-    const agent = (node.data as { agent: OrgAgent }).agent;
-    return roleColors[agent.role]?.border ?? "#9ca3af";
-  }, []);
+  const minimapNodeColor = useCallback(
+    (node: Node) => {
+      const agent = (node.data as { agent: OrgAgent }).agent;
+      const colors = getNodeColors(agent, colorMode, departmentColors);
+      return colors.border;
+    },
+    [colorMode, departmentColors],
+  );
 
   return (
-    <div className={cn("w-full h-full min-h-[400px]", className)}>
+    <div className={cn("w-full h-full min-h-[400px] touch-none", className)}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
+        onPaneClick={onPaneClick}
         onNodeDragStart={onNodeDragStart}
         onNodeDragStop={onNodeDragStop}
         onConnect={onConnect}
@@ -139,6 +227,9 @@ export function OrgChart({
         minZoom={0.1}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
+        panOnScroll
+        zoomOnPinch
+        preventScrolling
       >
         <Controls
           showInteractive={false}
@@ -147,7 +238,7 @@ export function OrgChart({
         <MiniMap
           nodeColor={minimapNodeColor}
           maskColor="rgba(0,0,0,0.08)"
-          className="!bg-white !border !border-gray-200 !shadow-md !rounded-lg"
+          className="!bg-white !border !border-gray-200 !shadow-md !rounded-lg hidden md:block"
           pannable
           zoomable
         />

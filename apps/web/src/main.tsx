@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router";
 import "./styles.css";
 import { AppLayout } from "./layouts/app-layout.js";
 import { CreateOrganisationPage } from "./pages/organisations/create.js";
+import { OrgChartPage } from "./pages/organisations/orgchart.js";
 import { AgentDetailPage } from "./pages/agents/agent-detail.js";
 
 const root = document.getElementById("root");
@@ -17,6 +18,10 @@ createRoot(root).render(
           <Route
             path="/organisations/new"
             element={<CreateOrganisationPage />}
+          />
+          <Route
+            path="/organisations/orgchart"
+            element={<OrgChartPage />}
           />
           <Route path="/agents/:id" element={<AgentDetailPage />} />
           <Route

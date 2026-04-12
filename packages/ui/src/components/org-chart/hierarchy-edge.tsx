@@ -6,7 +6,12 @@ import {
   type Edge,
 } from "@xyflow/react";
 
-type HierarchyEdgeType = Edge<Record<string, never>, "hierarchyEdge">;
+type HierarchyEdgeData = {
+  highlighted?: boolean;
+  dimmed?: boolean;
+  highlightColor?: string;
+};
+type HierarchyEdgeType = Edge<HierarchyEdgeData, "hierarchyEdge">;
 
 function HierarchyEdgeComponent({
   id,
@@ -17,7 +22,12 @@ function HierarchyEdgeComponent({
   sourcePosition,
   targetPosition,
   style,
+  data,
 }: EdgeProps<HierarchyEdgeType>) {
+  const highlighted = data?.highlighted ?? false;
+  const dimmed = data?.dimmed ?? false;
+  const highlightColor = data?.highlightColor ?? "#6366f1";
+
   const [edgePath] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -33,8 +43,10 @@ function HierarchyEdgeComponent({
       id={id}
       path={edgePath}
       style={{
-        stroke: "#d1d5db",
-        strokeWidth: 2,
+        stroke: highlighted ? highlightColor : "#d1d5db",
+        strokeWidth: highlighted ? 3 : 2,
+        opacity: dimmed ? 0.2 : 1,
+        transition: "stroke 0.2s, stroke-width 0.2s, opacity 0.2s",
         ...style,
       }}
     />

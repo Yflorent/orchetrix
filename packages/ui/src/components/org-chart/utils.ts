@@ -140,3 +140,33 @@ export function layoutAgents(
 
   return { nodes, edges };
 }
+
+export function getAncestorPath(
+  agentId: string | null,
+  agents: OrgAgent[],
+): Set<string> {
+  if (!agentId) return new Set();
+  const agentMap = new Map(agents.map((a) => [a.id, a]));
+  const path = new Set<string>();
+  let current = agentId;
+  while (current) {
+    path.add(current);
+    const agent = agentMap.get(current);
+    current = agent?.reportsTo ?? "";
+  }
+  return path;
+}
+
+export function getHighlightedEdges(
+  ancestorPath: Set<string>,
+  agents: OrgAgent[],
+): Set<string> {
+  const edgeIds = new Set<string>();
+  for (const id of ancestorPath) {
+    const agent = agents.find((a) => a.id === id);
+    if (agent?.reportsTo && ancestorPath.has(agent.reportsTo)) {
+      edgeIds.add(`${agent.reportsTo}-${id}`);
+    }
+  }
+  return edgeIds;
+}
