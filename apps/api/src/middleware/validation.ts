@@ -21,7 +21,6 @@ export function validate(schemas: ValidationSchemas) {
     if (schemas.query) {
       const result = schemas.query.safeParse(req.query);
       if (!result.success) errors.query = result.error.flatten().fieldErrors;
-      else req.query = result.data as typeof req.query;
     }
 
     if (schemas.body) {

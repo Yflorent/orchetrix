@@ -12,7 +12,8 @@ const envSchema = z.object({
   DATABASE_DATA_DIR: z.string().default("./data/pglite"),
 
   JWT_SECRET: z.string().min(32).default("orchestrix-dev-secret-change-in-production"),
-  JWT_EXPIRES_IN: z.string().default("24h"),
+  JWT_EXPIRES_IN: z.string().default("15m"),
+  JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
 
   CORS_ORIGINS: z.string().default("http://localhost:3000"),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60_000),
