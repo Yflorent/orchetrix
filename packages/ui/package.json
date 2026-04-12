@@ -22,6 +22,10 @@
     "./org-chart": {
       "types": "./dist/components/org-chart/index.d.ts",
       "import": "./dist/components/org-chart/index.js"
+    },
+    "./gantt-timeline": {
+      "types": "./dist/components/gantt-timeline/index.d.ts",
+      "import": "./dist/components/gantt-timeline/index.js"
     }
   },
   "scripts": {
