@@ -46,3 +46,15 @@ export {
   TooltipContent,
   TooltipProvider,
 } from "./tooltip.js";
+export {
+  OrgChart,
+  AgentNode,
+  HierarchyEdge,
+  layoutAgents,
+  roleColors,
+  statusIndicator,
+  type OrgAgent,
+  type OrgChartProps,
+  type AgentRole,
+  type AgentStatus,
+} from "./org-chart/index.js";
