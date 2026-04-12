@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix — Timeline</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #ffffff;
+      color: #111827;
+      min-height: 100vh;
+      display: flex;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      background: #fafafa;
+      border-right: 1px solid #e5e7eb;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0 16px;
+    }
+
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+      margin-bottom: 24px;
+    }
+
+    .sidebar-logo-icon {
+      width: 32px;
+      height: 32px;
+      background: #6366f1;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: white;
+      letter-spacing: -0.5px;
+    }
+
+    .sidebar-logo-text {
+      font-weight: 600;
+      font-size: 15px;
+      color: #111827;
+      letter-spacing: -0.3px;
+    }
+
+    .sidebar-section {
+      padding: 0 8px;
+      margin-bottom: 4px;
+    }
+
+    .sidebar-section-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 12px 8px 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 450;
+      color: #6b7280;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.1s, color 0.1s;
+    }
+
+    .nav-item:hover { background: #f3f4f6; color: #374151; }
+
+    .nav-item.active {
+      background: #eef2ff;
+      color: #4f46e5;
+      font-weight: 500;
+    }
+
+    .nav-item .icon {
+      width: 16px;
+      height: 16px;
+      opacity: 0.7;
+      flex-shrink: 0;
+    }
+
+    .nav-item.active .icon { opacity: 1; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 12px 16px 0;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .sidebar-user {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #e0e7ff;
+      color: #4f46e5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .user-name { font-size: 12.5px; font-weight: 500; color: #374151; }
+    .user-role { font-size: 11px; color: #9ca3af; }
+
+    /* ── Main ── */
+    .main {
+      flex: 1;
+      margin-left: 220px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      height: 52px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .topbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .topbar-badge {
+      font-size: 11px;
+      font-weight: 500;
+      color: #6b7280;
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      border-radius: 5px;
+      padding: 1px 7px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      color: #374151;
+      cursor: pointer;
+      transition: background 0.1s, border-color 0.1s;
+      text-decoration: none;
+    }
+
+    .btn:hover { background: #f9fafb; border-color: #d1d5db; }
+
+    .btn-primary {
+      background: #6366f1;
+      color: white;
+      border-color: #6366f1;
+    }
+
+    .btn-primary:hover { background: #4f46e5; border-color: #4f46e5; }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      height: 44px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: #ffffff;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .toolbar-left { display: flex; align-items: center; gap: 10px; }
+    .toolbar-right { display: flex; align-items: center; gap: 10px; }
+
+    .zoom-group {
+      display: flex;
+      align-items: center;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .zoom-btn {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 11px;
+      border: none;
+      background: #ffffff;
+      color: #6b7280;
+      cursor: pointer;
+      transition: background 0.1s, color 0.1s;
+      border-right: 1px solid #e5e7eb;
+    }
+
+    .zoom-btn:last-child { border-right: none; }
+    .zoom-btn:hover { background: #f3f4f6; color: #374151; }
+    .zoom-btn.active { background: #6366f1; color: white; }
+
+    .divider-v {
+      width: 1px;
+      height: 18px;
+      background: #e5e7eb;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #6b7280;
+      cursor: pointer;
+    }
+
+    .toggle {
+      width: 32px;
+      height: 18px;
+      background: #6366f1;
+      border-radius: 9px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 16px;
+      width: 14px;
+      height: 14px;
+      background: white;
+      border-radius: 50%;
+    }
+
+    .toggle.off { background: #d1d5db; }
+    .toggle.off::after { left: 2px; }
+
+    .date-range {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #374151;
+      font-weight: 500;
+    }
+
+    .date-range svg { color: #9ca3af; }
+
+    /* ── Gantt Layout ── */
+    .gantt-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .gantt-container {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── Task Panel ── */
+    .task-panel {
+      width: 300px;
+      flex-shrink: 0;
+      border-right: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .task-panel-header {
+      display: grid;
+      grid-template-columns: 1fr 42px 56px;
+      align-items: center;
+      padding: 0 12px;
+      height: 36px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+      flex-shrink: 0;
+    }
+
+    .task-panel-header span {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .task-panel-header span:not(:first-child) { text-align: center; }
+
+    .task-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .task-group-header {
+      display: grid;
+      grid-template-columns: 1fr 42px 56px;
+      align-items: center;
+      padding: 0 12px;
+      height: 36px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+      cursor: pointer;
+    }
+
+    .task-group-header:hover { background: #f3f4f6; }
+
+    .group-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .group-chevron {
+      width: 14px;
+      height: 14px;
+      color: #9ca3af;
+      flex-shrink: 0;
+    }
+
+    .group-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #374151;
+    }
+
+    .group-count {
+      font-size: 10.5px;
+      color: #9ca3af;
+      background: #f3f4f6;
+      border-radius: 10px;
+      padding: 0 5px;
+    }
+
+    .group-pct {
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .task-row {
+      display: grid;
+      grid-template-columns: 1fr 42px 56px;
+      align-items: center;
+      padding: 0 12px 0 28px;
+      height: 40px;
+      border-bottom: 1px solid #f3f4f6;
+      cursor: pointer;
+    }
+
+    .task-row:hover { background: #fafafa; }
+
+    .task-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .task-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-done { background: #10b981; }
+    .dot-active { background: #6366f1; }
+    .dot-risk { background: #f59e0b; }
+    .dot-pending { background: #d1d5db; }
+
+    .task-name {
+      font-size: 12.5px;
+      color: #374151;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-name.done { color: #9ca3af; text-decoration: line-through; text-decoration-color: #d1d5db; }
+
+    .agent-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 600;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      margin: 0 auto;
+    }
+
+    .agent-fs { background: #ede9fe; color: #7c3aed; }
+    .agent-be { background: #fef3c7; color: #b45309; }
+    .agent-ux { background: #fce7f3; color: #be185d; }
+    .agent-fe { background: #dcfce7; color: #16a34a; }
+
+    .mini-progress {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      justify-content: flex-end;
+      padding-right: 2px;
+    }
+
+    .mini-bar {
+      width: 28px;
+      height: 3px;
+      background: #f3f4f6;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .mini-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+
+    .mini-label {
+      font-size: 10.5px;
+      color: #9ca3af;
+      min-width: 22px;
+      text-align: right;
+    }
+
+    /* ── Timeline Panel ── */
+    .timeline-panel {
+      flex: 1;
+      overflow-x: auto;
+      overflow-y: auto;
+      position: relative;
+      background: #ffffff;
+    }
+
+    .timeline-inner {
+      min-width: 1120px;
+      position: relative;
+    }
+
+    /* Timeline Header */
+    .tl-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .tl-months {
+      display: flex;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .tl-month {
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      height: 22px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #6b7280;
+      border-right: 1px solid #e5e7eb;
+    }
+
+    .tl-days {
+      display: flex;
+    }
+
+    .tl-day {
+      width: 40px;
+      flex-shrink: 0;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      color: #9ca3af;
+      border-right: 1px solid #f3f4f6;
+      position: relative;
+    }
+
+    .tl-day.weekend { background: #fafafa; }
+    .tl-day.today-col { background: #fef2f2; color: #ef4444; font-weight: 600; }
+
+    /* Timeline Body */
+    .tl-body {
+      position: relative;
+    }
+
+    /* Column grid */
+    .tl-grid-cols {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .tl-col {
+      width: 40px;
+      flex-shrink: 0;
+      border-right: 1px solid #f3f4f6;
+      height: 100%;
+    }
+
+    .tl-col.weekend { background: #fafafa; }
+
+    /* Today line */
+    .today-line {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 2px;
+      background: #ef4444;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .today-line::before {
+      content: 'Aujourd\'hui';
+      position: absolute;
+      top: 6px;
+      left: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #ef4444;
+      white-space: nowrap;
+      background: #fff;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid #fecaca;
+    }
+
+    /* Row lines */
+    .tl-row {
+      height: 40px;
+      border-bottom: 1px solid #f3f4f6;
+      position: relative;
+    }
+
+    .tl-row.group-row {
+      height: 36px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .tl-row:hover { background: #fafafe; }
+    .tl-row.group-row:hover { background: #f3f4f6; }
+
+    /* Gantt bars */
+    .bar {
+      position: absolute;
+      top: 7px;
+      height: 26px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      transition: filter 0.1s, box-shadow 0.1s;
+      z-index: 3;
+    }
+
+    .bar:hover {
+      filter: brightness(0.95);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      z-index: 5;
+    }
+
+    .bar-done {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+
+    .bar-active {
+      background: #e0e7ff;
+      color: #3730a3;
+      border: 1px solid #c7d2fe;
+    }
+
+    .bar-critical {
+      background: #e0e7ff;
+      color: #3730a3;
+      border: 1px solid #6366f1;
+      box-shadow: 0 0 0 1px #6366f1;
+    }
+
+    .bar-risk {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .bar-pending {
+      background: #f3f4f6;
+      color: #6b7280;
+      border: 1px solid #e5e7eb;
+    }
+
+    /* Group milestone bar */
+    .bar-group {
+      top: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #c7d2fe;
+      border: 1px solid #a5b4fc;
+      color: transparent;
+    }
+
+    /* Progress fill inside bar */
+    .bar-fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      border-radius: inherit;
+      opacity: 0.25;
+    }
+
+    .bar-done .bar-fill { background: #10b981; }
+    .bar-active .bar-fill, .bar-critical .bar-fill { background: #6366f1; }
+    .bar-risk .bar-fill { background: #f59e0b; }
+
+    /* Dependency SVG overlay */
+    .dep-svg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 8;
+      overflow: visible;
+    }
+
+    .dep-line {
+      fill: none;
+      stroke: #9ca3af;
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+      marker-end: url(#arrowhead);
+    }
+
+    .dep-line-critical {
+      fill: none;
+      stroke: #6366f1;
+      stroke-width: 1.5;
+      stroke-dasharray: none;
+      marker-end: url(#arrowhead-critical);
+    }
+
+    /* ── Legend ── */
+    .gantt-legend {
+      height: 38px;
+      border-top: 1px solid #e5e7eb;
+      background: #f9fafb;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 0 24px;
+      flex-shrink: 0;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #6b7280;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-line {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .legend-dash {
+      width: 14px;
+      height: 0;
+      border-top: 2px dashed #9ca3af;
+    }
+
+    .legend-arrow {
+      color: #9ca3af;
+      font-size: 9px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════
+       SIDEBAR
+  ════════════════════════════════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">O</div>
+      <span class="sidebar-logo-text">Orchestrix</span>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Principal</div>
+
+      <a class="nav-item" href="02-dashboard.html">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/>
+          <rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/>
+        </svg>
+        Dashboard
+      </a>
+
+      <a class="nav-item" href="03-kanban.html">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="2" width="4" height="12" rx="1.5"/>
+          <rect x="6" y="2" width="4" height="8" rx="1.5"/>
+          <rect x="11" y="2" width="4" height="10" rx="1.5"/>
+        </svg>
+        Missions
+      </a>
+
+      <a class="nav-item active" href="#">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="2" width="14" height="12" rx="1.5"/>
+          <line x1="1" y1="6" x2="15" y2="6"/>
+          <line x1="5" y1="9" x2="10" y2="9" stroke-width="2"/>
+          <line x1="3" y1="12" x2="8" y2="12" stroke-width="2"/>
+        </svg>
+        Timeline
+      </a>
+
+      <a class="nav-item" href="05-orgchart.html">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="8" cy="3" r="2"/><circle cx="3" cy="12" r="2"/><circle cx="13" cy="12" r="2"/>
+          <line x1="8" y1="5" x2="8" y2="8"/><line x1="8" y1="8" x2="3" y2="10"/><line x1="8" y1="8" x2="13" y2="10"/>
+        </svg>
+        Organigramme
+      </a>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Analytique</div>
+
+      <a class="nav-item" href="06-heatmap.html">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="1" width="3" height="3" rx="0.5"/><rect x="6" y="1" width="3" height="3" rx="0.5" fill="currentColor" stroke="none" opacity="0.5"/>
+          <rect x="11" y="1" width="4" height="3" rx="0.5"/><rect x="1" y="6" width="3" height="3" rx="0.5" fill="currentColor" stroke="none" opacity="0.3"/>
+          <rect x="6" y="6" width="3" height="3" rx="0.5" fill="currentColor" stroke="none" opacity="0.8"/>
+          <rect x="11" y="6" width="4" height="3" rx="0.5"/><rect x="1" y="11" width="3" height="4" rx="0.5" fill="currentColor" stroke="none"/>
+          <rect x="6" y="11" width="3" height="4" rx="0.5"/><rect x="11" y="11" width="4" height="4" rx="0.5" fill="currentColor" stroke="none" opacity="0.4"/>
+        </svg>
+        Activite
+      </a>
+
+      <a class="nav-item" href="07-dependencies.html">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="3" cy="8" r="2"/><circle cx="13" cy="3" r="2"/><circle cx="13" cy="13" r="2"/>
+          <line x1="5" y1="7" x2="11" y2="4"/><line x1="5" y1="9" x2="11" y2="12"/>
+        </svg>
+        Dependances
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">YB</div>
+        <div>
+          <div class="user-name">Yves Bernard</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══════════════════════════════════════
+       MAIN
+  ════════════════════════════════════════ -->
+  <main class="main">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-title">Timeline</span>
+        <span class="topbar-badge">Projet Orchestrix · Sprint 0–1</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="1" y="2" width="12" height="11" rx="1.5"/><line x1="1" y1="5.5" x2="13" y2="5.5"/><line x1="4" y1="1" x2="4" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/>
+          </svg>
+          Avr 2026 – Mai 2026
+        </button>
+        <button class="btn">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="7" cy="7" r="5.5"/><line x1="7" y1="4" x2="7" y2="7"/><line x1="7" y1="7" x2="10" y2="9"/>
+          </svg>
+          Filtrer
+        </button>
+        <button class="btn btn-primary">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="white" stroke-width="1.5">
+            <line x1="7" y1="1" x2="7" y2="13"/><line x1="1" y1="7" x2="13" y2="7"/>
+          </svg>
+          Nouvelle tache
+        </button>
+      </div>
+    </header>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="zoom-group">
+          <button class="zoom-btn">Jour</button>
+          <button class="zoom-btn active">Semaine</button>
+          <button class="zoom-btn">Mois</button>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <button class="btn" style="font-size:12px; padding: 4px 10px;">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="6" cy="6" r="4.5"/><line x1="6" y1="3" x2="6" y2="6"/><line x1="6" y1="6" x2="8.5" y2="7.5"/>
+          </svg>
+          Aujourd'hui
+        </button>
+
+        <div class="divider-v"></div>
+
+        <label class="toggle-row">
+          <div class="toggle"></div>
+          Dependances
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle"></div>
+          Chemin critique
+        </label>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="date-range">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="0.5" y="1.5" width="12" height="10" rx="1.5"/><line x1="0.5" y1="5" x2="12.5" y2="5"/>
+            <line x1="3.5" y1="0.5" x2="3.5" y2="3.5"/><line x1="9.5" y1="0.5" x2="9.5" y2="3.5"/>
+          </svg>
+          1 avr — 4 mai 2026
+        </div>
+        <div class="divider-v"></div>
+        <span style="font-size:12px; color:#9ca3af;">
+          <span style="color:#111827; font-weight:500;">12</span> taches · <span style="color:#10b981; font-weight:500;">4</span> terminees
+        </span>
+      </div>
+    </div>
+
+    <!-- Gantt -->
+    <div class="gantt-wrapper">
+      <div class="gantt-container">
+
+        <!-- ── Task Panel ── -->
+        <div class="task-panel">
+          <div class="task-panel-header">
+            <span>Mission</span>
+            <span>Agent</span>
+            <span style="text-align:right; padding-right:2px;">Progres</span>
+          </div>
+
+          <div class="task-list">
+
+            <!-- ── Group: Sprint 0 ── -->
+            <div class="task-group-header">
+              <div class="group-label">
+                <svg class="group-chevron" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3,5 7,9 11,5"/>
+                </svg>
+                <span class="group-title">Sprint 0 — Fondations</span>
+                <span class="group-count">5</span>
+              </div>
+              <div></div>
+              <div class="group-pct" style="color:#10b981; padding-right:2px; text-align:right;">90%</div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-done"></div>
+                <span class="task-name done">Init monorepo pnpm + TS</span>
+              </div>
+              <div class="agent-chip agent-fs">FS</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:100%;background:#10b981"></div></div>
+                <span class="mini-label" style="color:#10b981;">100%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-done"></div>
+                <span class="task-name done">Setup CI/CD</span>
+              </div>
+              <div class="agent-chip agent-be">BE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:100%;background:#10b981"></div></div>
+                <span class="mini-label" style="color:#10b981;">100%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-active"></div>
+                <span class="task-name">Design System tokens</span>
+              </div>
+              <div class="agent-chip agent-ux">UX</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:70%;background:#6366f1"></div></div>
+                <span class="mini-label">70%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-done"></div>
+                <span class="task-name done">Setup PostgreSQL + Drizzle</span>
+              </div>
+              <div class="agent-chip agent-be">BE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:100%;background:#10b981"></div></div>
+                <span class="mini-label" style="color:#10b981;">100%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-active"></div>
+                <span class="task-name">Architecture API Express 5</span>
+              </div>
+              <div class="agent-chip agent-fs">FS</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:60%;background:#6366f1"></div></div>
+                <span class="mini-label">60%</span>
+              </div>
+            </div>
+
+            <!-- ── Group: Sprint 1 ── -->
+            <div class="task-group-header">
+              <div class="group-label">
+                <svg class="group-chevron" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3,5 7,9 11,5"/>
+                </svg>
+                <span class="group-title">Sprint 1 — Noyau Org</span>
+                <span class="group-count">7</span>
+              </div>
+              <div></div>
+              <div class="group-pct" style="color:#6366f1; padding-right:2px; text-align:right;">32%</div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-done"></div>
+                <span class="task-name done">Schema DB organisations</span>
+              </div>
+              <div class="agent-chip agent-be">BE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:100%;background:#10b981"></div></div>
+                <span class="mini-label" style="color:#10b981;">100%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-active"></div>
+                <span class="task-name">API CRUD organisations</span>
+              </div>
+              <div class="agent-chip agent-fs">FS</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:50%;background:#6366f1"></div></div>
+                <span class="mini-label">50%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-active"></div>
+                <span class="task-name">API CRUD agents</span>
+              </div>
+              <div class="agent-chip agent-fs">FS</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:25%;background:#6366f1"></div></div>
+                <span class="mini-label">25%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-risk"></div>
+                <span class="task-name">UI : Creation organisation</span>
+              </div>
+              <div class="agent-chip agent-fe">FE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:10%;background:#f59e0b"></div></div>
+                <span class="mini-label" style="color:#f59e0b;">10%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-active"></div>
+                <span class="task-name">UI : Organigramme interactif</span>
+              </div>
+              <div class="agent-chip agent-fe">FE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:30%;background:#6366f1"></div></div>
+                <span class="mini-label">30%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-risk"></div>
+                <span class="task-name">Auth JWT + sessions</span>
+              </div>
+              <div class="agent-chip agent-be">BE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:5%;background:#f59e0b"></div></div>
+                <span class="mini-label" style="color:#f59e0b;">5%</span>
+              </div>
+            </div>
+
+            <div class="task-row">
+              <div class="task-name-cell">
+                <div class="task-status-dot dot-pending"></div>
+                <span class="task-name" style="color:#9ca3af;">Tests integration E2E</span>
+              </div>
+              <div class="agent-chip agent-be" style="opacity:0.4;">BE</div>
+              <div class="mini-progress">
+                <div class="mini-bar"><div class="mini-fill" style="width:0%;background:#d1d5db"></div></div>
+                <span class="mini-label">0%</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── Timeline Panel ── -->
+        <!--
+          Layout: 28 columns × 40px = 1120px
+          Day 1 = 1 avr 2026 (Wed)
+          "Aujourd'hui" = 11 avr 2026 → column index 10 (0-based) → left = 10*40 = 400px
+          Weekend cols: 5,6 (Sat 4/Sa, Sun 5/Di), 12,13 (11/Sa,12/Di), 19,20 (18,19), 26,27 (25,26)
+        -->
+        <div class="timeline-panel">
+          <div class="timeline-inner">
+
+            <!-- Header -->
+            <div class="tl-header">
+              <!-- Month row -->
+              <div class="tl-months">
+                <div class="tl-month" style="width: 840px;">Avril 2026</div>
+                <div class="tl-month" style="width: 280px; border-right:none;">Mai 2026</div>
+              </div>
+              <!-- Day numbers -->
+              <div class="tl-days">
+                <!-- Apr 1-30: columns 0-29; we show 21 days of Apr + 7 of May = 28 cols -->
+                <div class="tl-day">1</div>
+                <div class="tl-day">2</div>
+                <div class="tl-day">3</div>
+                <div class="tl-day">4</div>
+                <div class="tl-day weekend">5</div>
+                <div class="tl-day weekend">6</div>
+                <div class="tl-day">7</div>
+                <div class="tl-day">8</div>
+                <div class="tl-day">9</div>
+                <div class="tl-day">10</div>
+                <div class="tl-day today-col">11</div>
+                <div class="tl-day weekend">12</div>
+                <div class="tl-day weekend">13</div>
+                <div class="tl-day">14</div>
+                <div class="tl-day">15</div>
+                <div class="tl-day">16</div>
+                <div class="tl-day">17</div>
+                <div class="tl-day">18</div>
+                <div class="tl-day weekend">19</div>
+                <div class="tl-day weekend">20</div>
+                <div class="tl-day">21</div>
+                <!-- May -->
+                <div class="tl-day" style="border-left:1px solid #d1d5db;">1</div>
+                <div class="tl-day weekend">2</div>
+                <div class="tl-day weekend">3</div>
+                <div class="tl-day">4</div>
+                <div class="tl-day">5</div>
+                <div class="tl-day">6</div>
+                <div class="tl-day">7</div>
+              </div>
+            </div>
+
+            <!-- Body -->
+            <div class="tl-body" id="tl-body">
+
+              <!-- Column grid shading -->
+              <div class="tl-grid-cols" aria-hidden="true">
+                <div class="tl-col"></div><!-- 1 -->
+                <div class="tl-col"></div><!-- 2 -->
+                <div class="tl-col"></div><!-- 3 -->
+                <div class="tl-col"></div><!-- 4 -->
+                <div class="tl-col weekend"></div><!-- 5 Sa -->
+                <div class="tl-col weekend"></div><!-- 6 Di -->
+                <div class="tl-col"></div><!-- 7 -->
+                <div class="tl-col"></div><!-- 8 -->
+                <div class="tl-col"></div><!-- 9 -->
+                <div class="tl-col"></div><!-- 10 -->
+                <div class="tl-col" style="background:#fef2f2;"></div><!-- 11 today -->
+                <div class="tl-col weekend"></div><!-- 12 Sa -->
+                <div class="tl-col weekend"></div><!-- 13 Di -->
+                <div class="tl-col"></div><!-- 14 -->
+                <div class="tl-col"></div><!-- 15 -->
+                <div class="tl-col"></div><!-- 16 -->
+                <div class="tl-col"></div><!-- 17 -->
+                <div class="tl-col"></div><!-- 18 -->
+                <div class="tl-col weekend"></div><!-- 19 Sa -->
+                <div class="tl-col weekend"></div><!-- 20 Di -->
+                <div class="tl-col"></div><!-- 21 -->
+                <div class="tl-col" style="border-left:1px solid #d1d5db;"></div><!-- May 1 -->
+                <div class="tl-col weekend"></div><!-- 2 Sa -->
+                <div class="tl-col weekend"></div><!-- 3 Di -->
+                <div class="tl-col"></div><!-- 4 -->
+                <div class="tl-col"></div><!-- 5 -->
+                <div class="tl-col"></div><!-- 6 -->
+                <div class="tl-col"></div><!-- 7 -->
+              </div>
+
+              <!-- Today line: day 11 = col index 10, left = 10*40 + 20 = 420px (center of col) -->
+              <div class="today-line" style="left: 420px;"></div>
+
+              <!--
+                BAR POSITIONING GUIDE (left = start_day_index * 40, width = duration_days * 40)
+                Row heights: group=36px, task=40px
+                Bar top = 7px within row (centered in 40px), height=26px
+
+                Sprint 0 group:     Apr 1–14  → left=0,    width=560
+                Init monorepo:      Apr 1–5   → left=0,    width=200   done
+                Setup CI/CD:        Apr 2–7   → left=40,   width=240   done
+                Design System:      Apr 3–16  → left=80,   width=560   active+critical
+                PostgreSQL+Drizzle: Apr 1–6   → left=0,    width=240   done
+                API Express arch:   Apr 7–14  → left=240,  width=320   active
+
+                Sprint 1 group:     Apr 9 – May 4 → left=320, width=1000
+                Schema DB orgs:     Apr 9–11  → left=320,  width=120  done
+                API CRUD orgs:      Apr 10–18 → left=360,  width=360  active+critical
+                API CRUD agents:    Apr 14–22 → left=520,  width=360  active
+                UI Creation org:    Apr 16–30 → left=600,  width=600  risk
+                UI Organigramme:    Apr 18–May5→ left=680, width=720  active
+                Auth JWT:           Apr 21–May3→left=800,  width=520  risk
+                Tests E2E:          Apr 28–May7→left=1080, width=400  pending
+              -->
+
+              <!-- ─ Sprint 0 Group row ─ -->
+              <div class="tl-row group-row">
+                <div class="bar bar-group" style="left:0; width:560px;"></div>
+              </div>
+
+              <!-- Init monorepo -->
+              <div class="tl-row" id="r-init">
+                <div class="bar bar-done" style="left:0; width:200px;">
+                  <div class="bar-fill" style="width:100%"></div>
+                  Init monorepo pnpm
+                </div>
+              </div>
+
+              <!-- Setup CI/CD -->
+              <div class="tl-row" id="r-cicd">
+                <div class="bar bar-done" style="left:40px; width:240px;">
+                  <div class="bar-fill" style="width:100%"></div>
+                  Setup CI/CD
+                </div>
+              </div>
+
+              <!-- Design System (critical path) -->
+              <div class="tl-row" id="r-design">
+                <div class="bar bar-critical" style="left:80px; width:560px;">
+                  <div class="bar-fill" style="width:70%"></div>
+                  Design System tokens
+                </div>
+              </div>
+
+              <!-- PostgreSQL -->
+              <div class="tl-row" id="r-pg">
+                <div class="bar bar-done" style="left:0; width:240px;">
+                  <div class="bar-fill" style="width:100%"></div>
+                  PostgreSQL + Drizzle
+                </div>
+              </div>
+
+              <!-- API Architecture -->
+              <div class="tl-row" id="r-api-arch">
+                <div class="bar bar-active" style="left:240px; width:320px;">
+                  <div class="bar-fill" style="width:60%"></div>
+                  Architecture API
+                </div>
+              </div>
+
+              <!-- ─ Sprint 1 Group row ─ -->
+              <div class="tl-row group-row">
+                <div class="bar bar-group" style="left:320px; width:1000px;"></div>
+              </div>
+
+              <!-- Schema DB -->
+              <div class="tl-row" id="r-schema">
+                <div class="bar bar-done" style="left:320px; width:120px;">
+                  <div class="bar-fill" style="width:100%"></div>
+                  Schema DB
+                </div>
+              </div>
+
+              <!-- API CRUD Orgs (critical) -->
+              <div class="tl-row" id="r-crud-org">
+                <div class="bar bar-critical" style="left:360px; width:360px;">
+                  <div class="bar-fill" style="width:50%"></div>
+                  API CRUD organisations
+                </div>
+              </div>
+
+              <!-- API CRUD Agents -->
+              <div class="tl-row" id="r-crud-agents">
+                <div class="bar bar-active" style="left:520px; width:360px;">
+                  <div class="bar-fill" style="width:25%"></div>
+                  API CRUD agents
+                </div>
+              </div>
+
+              <!-- UI Creation Org (at risk) -->
+              <div class="tl-row" id="r-ui-org">
+                <div class="bar bar-risk" style="left:600px; width:600px;">
+                  <div class="bar-fill" style="width:10%"></div>
+                  UI : Creation organisation
+                </div>
+              </div>
+
+              <!-- UI Organigramme -->
+              <div class="tl-row" id="r-orgchart">
+                <div class="bar bar-active" style="left:680px; width:720px;">
+                  <div class="bar-fill" style="width:30%"></div>
+                  UI : Organigramme interactif
+                </div>
+              </div>
+
+              <!-- Auth JWT (at risk) -->
+              <div class="tl-row" id="r-auth">
+                <div class="bar bar-risk" style="left:800px; width:520px;">
+                  <div class="bar-fill" style="width:5%"></div>
+                  Auth JWT + sessions
+                </div>
+              </div>
+
+              <!-- Tests E2E -->
+              <div class="tl-row" id="r-e2e">
+                <div class="bar bar-pending" style="left:1080px; width:400px;">
+                  Tests integration E2E
+                </div>
+              </div>
+
+              <!--
+                DEPENDENCY ARROWS (SVG overlay)
+                Arrows use path: from right-center of source bar to left-center of target bar.
+                Row heights accumulate: group(36) + 5 tasks(40each) + group(36) + n tasks(40)
+                Row top offsets (cumulative):
+                  row 0 (group0):      0
+                  row 1 (init):        36
+                  row 2 (cicd):        76
+                  row 3 (design):      116
+                  row 4 (pg):          156
+                  row 5 (api-arch):    196
+                  row 6 (group1):      236
+                  row 7 (schema):      272
+                  row 8 (crud-org):    312
+                  row 9 (crud-agents): 352
+                  row 10 (ui-org):     392
+                  row 11 (orgchart):   432
+                  row 12 (auth):       472
+                  row 13 (e2e):        512
+                  total height:        552
+
+                Bar center Y = row_top + 7 + 13 = row_top + 20
+
+                Dependency edges:
+                  Init → CI/CD:        right=(0+200)=200, Y=56  → left=40, Y=96
+                  PG → API-arch:       right=(0+240)=240, Y=176 → left=240, Y=216
+                  Schema → CRUD-org:   right=(320+120)=440, Y=292→ left=360, Y=332 (critical)
+                  CRUD-org → UI-org:   right=(360+360)=720, Y=332→left=600, Y=412 (critical)
+                  CRUD-org → CRUD-ag:  right=720, Y=332 → left=520, Y=372
+                  API-arch → CRUD-org: right=(240+320)=560, Y=216→ left=360, Y=332
+                  Auth → E2E:          right=(800+520)=1320, Y=492→left=1080, Y=532
+              -->
+              <svg class="dep-svg" viewBox="0 0 1120 552" preserveAspectRatio="none"
+                   style="position:absolute;top:0;left:0;width:1120px;height:552px;">
+                <defs>
+                  <marker id="arrowhead" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L6,3 z" fill="#9ca3af"/>
+                  </marker>
+                  <marker id="arrowhead-critical" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L6,3 z" fill="#6366f1"/>
+                  </marker>
+                </defs>
+
+                <!-- Init → CI/CD -->
+                <path class="dep-line"
+                  d="M 200 56 C 220 56, 220 96, 40 96"
+                  marker-end="url(#arrowhead)"/>
+
+                <!-- PG → API Architecture -->
+                <path class="dep-line"
+                  d="M 240 176 C 270 176, 270 216, 240 216"
+                  marker-end="url(#arrowhead)"/>
+
+                <!-- API Architecture → CRUD Orgs (critical) -->
+                <path class="dep-line-critical"
+                  d="M 560 216 C 590 216, 590 332, 360 332"
+                  marker-end="url(#arrowhead-critical)"/>
+
+                <!-- Schema DB → CRUD Orgs (critical) -->
+                <path class="dep-line-critical"
+                  d="M 440 292 C 460 292, 460 332, 360 332"
+                  marker-end="url(#arrowhead-critical)"/>
+
+                <!-- CRUD Orgs → CRUD Agents -->
+                <path class="dep-line"
+                  d="M 720 332 C 740 332, 740 372, 520 372"
+                  marker-end="url(#arrowhead)"/>
+
+                <!-- CRUD Orgs → UI Creation Org (critical) -->
+                <path class="dep-line-critical"
+                  d="M 720 332 C 750 332, 750 412, 600 412"
+                  marker-end="url(#arrowhead-critical)"/>
+
+                <!-- Auth JWT → Tests E2E -->
+                <path class="dep-line"
+                  d="M 1320 492 C 1340 492, 1340 532, 1080 532"
+                  marker-end="url(#arrowhead)"/>
+              </svg>
+
+            </div><!-- /tl-body -->
+          </div><!-- /timeline-inner -->
+        </div><!-- /timeline-panel -->
+
+      </div><!-- /gantt-container -->
+
+      <!-- ── Legend ── -->
+      <div class="gantt-legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#d1fae5;border:1px solid #a7f3d0;"></div>
+          Termine
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#e0e7ff;border:1px solid #c7d2fe;"></div>
+          En cours
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#e0e7ff;border:1px solid #6366f1;"></div>
+          Chemin critique
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#fef3c7;border:1px solid #fde68a;"></div>
+          A risque
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f3f4f6;border:1px solid #e5e7eb;"></div>
+          Non demarre
+        </div>
+        <div class="legend-item">
+          <div class="legend-line">
+            <div class="legend-dash"></div>
+            <span class="legend-arrow">▶</span>
+          </div>
+          Dependance
+        </div>
+        <div class="legend-item">
+          <div class="legend-line">
+            <div class="legend-dash" style="border-top-color:#6366f1;border-top-style:solid;"></div>
+            <span class="legend-arrow" style="color:#6366f1;">▶</span>
+          </div>
+          Dependance critique
+        </div>
+        <div class="legend-item" style="margin-left:auto;">
+          <div style="width:2px;height:14px;background:#ef4444;border-radius:1px;"></div>
+          Aujourd'hui
+        </div>
+      </div>
+
+    </div><!-- /gantt-wrapper -->
+
+  </main>
+</body>
+</html>

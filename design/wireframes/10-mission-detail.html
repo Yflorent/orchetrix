@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix - Detail Mission</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-body); background: var(--color-bg-primary); color: var(--color-text-primary); min-height: 100vh; display: flex; }
+
+    .sidebar { width: var(--sidebar-width); background: var(--color-bg-primary); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; padding: var(--space-4) 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-sticky); }
+    .sidebar-logo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-5); margin-bottom: var(--space-6); }
+    .sidebar-logo-icon { width: 32px; height: 32px; background: var(--color-primary-600); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: white; }
+    .sidebar-logo-text { font-weight: 600; font-size: 16px; letter-spacing: var(--tracking-tight); }
+    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--space-3); }
+    .nav-section-label { font: var(--text-label-sm); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-4) var(--space-3) var(--space-2); }
+    .nav-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--color-text-secondary); font: var(--text-body-md); text-decoration: none; transition: var(--transition-fast); cursor: pointer; }
+    .nav-item:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+    .nav-item.active { background: var(--color-primary-50); color: var(--color-primary-600); font-weight: 500; }
+    .nav-icon { width: 18px; height: 18px; opacity: 0.7; }
+    .nav-item.active .nav-icon { opacity: 1; }
+    .sidebar-footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-3); }
+    .avatar-sm { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-primary-100); color: var(--color-primary-600); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+
+    .main { flex: 1; margin-left: var(--sidebar-width); }
+    .topbar { height: var(--topbar-height); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; padding: 0 var(--space-6); background: var(--color-bg-primary); position: sticky; top: 0; z-index: var(--z-sticky); gap: var(--space-3); }
+    .topbar-back { color: var(--color-text-tertiary); text-decoration: none; font: var(--text-body-md); transition: var(--transition-fast); }
+    .topbar-back:hover { color: var(--color-text-primary); }
+    .topbar-title { font: var(--text-heading-md); letter-spacing: var(--tracking-tight); }
+
+    .content-wrapper { display: flex; max-width: 1200px; margin: 0 auto; }
+
+    /* Main content */
+    .mission-main { flex: 1; padding: var(--space-6); border-right: 1px solid var(--color-border); min-width: 0; }
+
+    .mission-title { font: var(--text-heading-lg); margin-bottom: var(--space-2); letter-spacing: var(--tracking-tight); }
+    .mission-id { font: var(--text-body-sm); color: var(--color-text-tertiary); margin-bottom: var(--space-6); }
+
+    /* Status badges */
+    .badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 3px 10px; border-radius: var(--radius-full); font: var(--text-label-md); }
+    .badge-progress { background: var(--color-info-bg); color: var(--color-info-text); }
+    .badge-high { background: #fef3c7; color: #92400e; }
+    .badge-done { background: var(--color-success-bg); color: var(--color-success-text); }
+
+    /* Description / Markdown area */
+    .description { margin-bottom: var(--space-8); }
+    .description h3 { font: var(--text-heading-sm); margin-bottom: var(--space-3); }
+    .desc-content { font: var(--text-body-md); color: var(--color-text-secondary); line-height: 1.7; }
+    .desc-content p { margin-bottom: var(--space-3); }
+    .desc-content ul { padding-left: var(--space-5); margin-bottom: var(--space-3); }
+    .desc-content li { margin-bottom: var(--space-1); }
+    .desc-content code { background: var(--color-bg-tertiary); padding: 2px 6px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 13px; }
+
+    /* Attachments */
+    .attachments { margin-bottom: var(--space-8); }
+    .attachments h3 { font: var(--text-heading-sm); margin-bottom: var(--space-3); }
+    .attach-list { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .attach-item { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); font: var(--text-body-sm); color: var(--color-text-secondary); transition: var(--transition-fast); cursor: pointer; }
+    .attach-item:hover { background: var(--color-bg-secondary); border-color: var(--color-border-hover); }
+    .attach-icon { color: var(--color-text-tertiary); }
+    .attach-size { color: var(--color-text-tertiary); margin-left: var(--space-2); }
+
+    /* Comments */
+    .comments { margin-bottom: var(--space-8); }
+    .comments h3 { font: var(--text-heading-sm); margin-bottom: var(--space-4); }
+
+    .comment { display: flex; gap: var(--space-3); margin-bottom: var(--space-4); }
+    .comment-avatar { width: 32px; height: 32px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 11px; color: white; flex-shrink: 0; }
+    .comment-body { flex: 1; }
+    .comment-header { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
+    .comment-author { font: var(--text-body-md); font-weight: 600; }
+    .comment-time { font: var(--text-body-sm); color: var(--color-text-tertiary); }
+    .comment-text { font: var(--text-body-md); color: var(--color-text-secondary); line-height: 1.6; }
+
+    .comment-input { display: flex; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+    .comment-textarea { flex: 1; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); font: var(--text-body-md); font-family: var(--font-body); resize: vertical; min-height: 80px; outline: none; transition: var(--transition-fast); }
+    .comment-textarea:focus { border-color: var(--color-primary-500); box-shadow: 0 0 0 3px var(--color-primary-50); }
+    .comment-textarea::placeholder { color: var(--color-text-tertiary); }
+
+    .btn { padding: var(--space-2) var(--space-4); border-radius: var(--radius-md); font: var(--text-label-md); cursor: pointer; transition: var(--transition-fast); border: 1px solid var(--color-border); background: var(--color-bg-primary); color: var(--color-text-secondary); }
+    .btn:hover { background: var(--color-bg-secondary); }
+    .btn-primary { background: var(--color-primary-600); color: white; border-color: var(--color-primary-600); align-self: flex-end; }
+    .btn-primary:hover { background: var(--color-primary-700); }
+
+    /* Right sidebar */
+    .mission-sidebar { width: 300px; padding: var(--space-6); flex-shrink: 0; }
+
+    .sidebar-section { margin-bottom: var(--space-6); }
+    .sidebar-section-title { font: var(--text-label-md); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); margin-bottom: var(--space-3); }
+
+    .detail-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) 0; }
+    .detail-label { font: var(--text-body-sm); color: var(--color-text-secondary); }
+    .detail-value { font: var(--text-body-sm); font-weight: 500; }
+
+    .agent-link { display: flex; align-items: center; gap: var(--space-2); text-decoration: none; color: var(--color-text-primary); }
+    .agent-link:hover { color: var(--color-primary-600); }
+
+    .progress-bar-wrap { margin-top: var(--space-2); }
+    .progress-bar-bg { height: 6px; background: var(--color-bg-tertiary); border-radius: var(--radius-full); overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: var(--color-primary-500); border-radius: var(--radius-full); transition: var(--transition-normal); }
+    .progress-label { font: var(--text-body-sm); color: var(--color-text-secondary); margin-top: var(--space-1); text-align: right; }
+
+    /* Subtasks */
+    .subtask-list { display: flex; flex-direction: column; gap: var(--space-2); }
+    .subtask { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; font: var(--text-body-sm); }
+    .subtask-check { width: 16px; height: 16px; border: 1.5px solid var(--color-border); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .subtask-check.checked { background: var(--color-primary-600); border-color: var(--color-primary-600); color: white; }
+    .subtask.done { color: var(--color-text-tertiary); text-decoration: line-through; }
+
+    @media (max-width: 900px) { .sidebar { display: none; } .main { margin-left: 0; } .content-wrapper { flex-direction: column; } .mission-main { border-right: none; border-bottom: 1px solid var(--color-border); } .mission-sidebar { width: 100%; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">O</div><span class="sidebar-logo-text">Orchestrix</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <a class="nav-item" href="02-dashboard.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="10" y="2" width="6" height="6" rx="1"/><rect x="2" y="10" width="6" height="6" rx="1"/><rect x="10" y="10" width="6" height="6" rx="1"/></svg>Dashboard</a>
+      <a class="nav-item active" href="03-kanban.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="7" y="2" width="4" height="10" rx="1"/><rect x="12" y="2" width="4" height="12" rx="1"/></svg>Missions</a>
+      <a class="nav-item" href="04-gantt.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="4" x2="12" y2="4"/><line x1="5" y1="8" x2="16" y2="8"/><line x1="3" y1="12" x2="10" y2="12"/></svg>Timeline</a>
+      <a class="nav-item" href="05-orgchart.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="3" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="14" cy="11" r="2"/><line x1="9" y1="5" x2="4" y2="9"/><line x1="9" y1="5" x2="14" y2="9"/></svg>Organigramme</a>
+      <a class="nav-item" href="06-heatmap.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="3" height="3" rx="0.5"/><rect x="7" y="2" width="3" height="3" rx="0.5"/><rect x="12" y="2" width="3" height="3" rx="0.5"/><rect x="2" y="7" width="3" height="3" rx="0.5"/><rect x="7" y="7" width="3" height="3" rx="0.5"/><rect x="12" y="7" width="3" height="3" rx="0.5"/></svg>Activite</a>
+      <a class="nav-item" href="08-notifications.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2a4 4 0 0 1 4 4v3l2 2H3l2-2V6a4 4 0 0 1 4-4z"/><path d="M7.5 15a1.5 1.5 0 0 0 3 0"/></svg>Notifications</a>
+      <a class="nav-item" href="09-agent-profile.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="6" r="3"/><path d="M3 16c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>Agents</a>
+    </nav>
+    <div class="sidebar-footer"><div class="avatar-sm">YB</div><div style="font: var(--text-body-sm);"><div style="font-weight:500;">Yves B.</div><div style="color: var(--color-text-tertiary); font-size:11px;">Administrateur</div></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <a class="topbar-back" href="03-kanban.html">&larr; Missions</a>
+      <span style="color: var(--color-text-tertiary);">/</span>
+      <h1 class="topbar-title">Detail mission</h1>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="mission-main">
+        <div style="display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2);">
+          <span class="badge badge-progress">En cours</span>
+          <span class="badge badge-high">Haute priorite</span>
+        </div>
+        <h1 class="mission-title">Implementer le Board Kanban</h1>
+        <div class="mission-id">ASM-207 — Creee le 8 avr. 2026</div>
+
+        <!-- Description -->
+        <div class="description">
+          <h3>Description</h3>
+          <div class="desc-content">
+            <p>Creer le composant Board Kanban pour la gestion des missions avec les fonctionnalites suivantes :</p>
+            <ul>
+              <li>Drag-and-drop entre colonnes (A faire, En cours, En revue, Termine)</li>
+              <li>Swimlanes par equipe ou par agent</li>
+              <li>Filtres rapides : priorite, agent assigne, projet</li>
+              <li>Actions rapides sur les cartes (changer statut, reassigner)</li>
+              <li>Mode compact et mode etendu pour les cartes</li>
+            </ul>
+            <p>Utiliser <code>@dnd-kit/core</code> pour le drag-and-drop. Le composant doit etre responsive et supporter le mode tactile sur tablette.</p>
+            <p>Les donnees sont servies par l'API <code>/api/missions</code> avec pagination curseur.</p>
+          </div>
+        </div>
+
+        <!-- Attachments -->
+        <div class="attachments">
+          <h3>Pieces jointes</h3>
+          <div class="attach-list">
+            <div class="attach-item">
+              <svg class="attach-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="1" width="10" height="14" rx="1.5"/><line x1="5.5" y1="5" x2="10.5" y2="5"/><line x1="5.5" y1="8" x2="10.5" y2="8"/><line x1="5.5" y1="11" x2="8" y2="11"/></svg>
+              kanban-spec.md<span class="attach-size">12 Ko</span>
+            </div>
+            <div class="attach-item">
+              <svg class="attach-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1.5"/><circle cx="5.5" cy="5.5" r="1.5"/><path d="M2 12l3-3 2 2 3-4 4 5"/></svg>
+              wireframe-kanban.png<span class="attach-size">245 Ko</span>
+            </div>
+            <div class="attach-item">
+              <svg class="attach-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h5l4 4v8a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 013 14V3.5A1.5 1.5 0 014.5 2z"/><path d="M9 2v4h4"/></svg>
+              api-contract.json<span class="attach-size">8 Ko</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comments -->
+        <div class="comments">
+          <h3>Commentaires (3)</h3>
+
+          <div class="comment">
+            <div class="comment-avatar" style="background: #6366f1;">LM</div>
+            <div class="comment-body">
+              <div class="comment-header">
+                <span class="comment-author">Lead Dev</span>
+                <span class="comment-time">10 avr., 14:23</span>
+              </div>
+              <div class="comment-text">J'ai commence l'implementation du drag-and-drop avec dnd-kit. La structure de base est en place. Prochaine etape : connecter les mutations API pour persister les changements de colonne.</div>
+            </div>
+          </div>
+
+          <div class="comment">
+            <div class="comment-avatar" style="background: #059669;">MR</div>
+            <div class="comment-body">
+              <div class="comment-header">
+                <span class="comment-author">DevOps</span>
+                <span class="comment-time">11 avr., 09:15</span>
+              </div>
+              <div class="comment-text">@YB peux-tu revoir le composant de drag-and-drop? J'ai un souci avec le re-ordering quand on a des swimlanes activees. Le state ne se met pas a jour correctement apres un drop entre lanes.</div>
+            </div>
+          </div>
+
+          <div class="comment">
+            <div class="comment-avatar" style="background: #4f46e5;">YB</div>
+            <div class="comment-body">
+              <div class="comment-header">
+                <span class="comment-author">Yves B.</span>
+                <span class="comment-time">11 avr., 11:30</span>
+              </div>
+              <div class="comment-text">Je regarde ca cet apres-midi. Il faut probablement separer le state des colonnes et des swimlanes dans deux contexts differents pour eviter les re-renders inutiles.</div>
+            </div>
+          </div>
+
+          <div class="comment-input">
+            <div class="avatar-sm" style="flex-shrink: 0;">YB</div>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: var(--space-2);">
+              <textarea class="comment-textarea" placeholder="Ajouter un commentaire..."></textarea>
+              <button class="btn btn-primary">Envoyer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right sidebar -->
+      <div class="mission-sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Details</div>
+          <div class="detail-row">
+            <span class="detail-label">Statut</span>
+            <span class="badge badge-progress" style="font-size: 11px;">En cours</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Priorite</span>
+            <span class="detail-value" style="color: var(--color-warning);">Haute</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Agent</span>
+            <a class="agent-link" href="09-agent-profile.html">
+              <div class="avatar-sm" style="width: 22px; height: 22px; font-size: 9px;">LM</div>
+              <span class="detail-value">Lead Dev</span>
+            </a>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Projet</span>
+            <span class="detail-value">Orchestrix</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Echeance</span>
+            <span class="detail-value">14 avr. 2026</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Estimee</span>
+            <span class="detail-value">4 jours</span>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Progression</div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 60%;"></div></div>
+            <div class="progress-label">60%</div>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Sous-taches (3/5)</div>
+          <div class="subtask-list">
+            <div class="subtask done">
+              <div class="subtask-check checked"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><polyline points="2 5 4 7 8 3"/></svg></div>
+              Setup composant Kanban
+            </div>
+            <div class="subtask done">
+              <div class="subtask-check checked"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><polyline points="2 5 4 7 8 3"/></svg></div>
+              Integrer dnd-kit
+            </div>
+            <div class="subtask done">
+              <div class="subtask-check checked"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><polyline points="2 5 4 7 8 3"/></svg></div>
+              Colonnes de base
+            </div>
+            <div class="subtask">
+              <div class="subtask-check"></div>
+              Swimlanes par equipe
+            </div>
+            <div class="subtask">
+              <div class="subtask-check"></div>
+              Filtres et recherche
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Dependances</div>
+          <div style="font: var(--text-body-sm); color: var(--color-text-secondary);">
+            <div style="margin-bottom: var(--space-1);">Bloque par: <a href="#" style="color: var(--color-primary-600); text-decoration: none;">API Agents v2</a></div>
+            <div>Bloque: <a href="#" style="color: var(--color-primary-600); text-decoration: none;">Tests E2E</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

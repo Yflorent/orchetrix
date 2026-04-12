@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix - Profil Agent</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-body); background: var(--color-bg-primary); color: var(--color-text-primary); min-height: 100vh; display: flex; }
+
+    .sidebar { width: var(--sidebar-width); background: var(--color-bg-primary); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; padding: var(--space-4) 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-sticky); }
+    .sidebar-logo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-5); margin-bottom: var(--space-6); }
+    .sidebar-logo-icon { width: 32px; height: 32px; background: var(--color-primary-600); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: white; }
+    .sidebar-logo-text { font-weight: 600; font-size: 16px; letter-spacing: var(--tracking-tight); }
+    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--space-3); }
+    .nav-section-label { font: var(--text-label-sm); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-4) var(--space-3) var(--space-2); }
+    .nav-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--color-text-secondary); font: var(--text-body-md); text-decoration: none; transition: var(--transition-fast); cursor: pointer; }
+    .nav-item:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+    .nav-item.active { background: var(--color-primary-50); color: var(--color-primary-600); font-weight: 500; }
+    .nav-icon { width: 18px; height: 18px; opacity: 0.7; }
+    .nav-item.active .nav-icon { opacity: 1; }
+    .sidebar-footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-3); }
+    .avatar-sm { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-primary-100); color: var(--color-primary-600); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+
+    .main { flex: 1; margin-left: var(--sidebar-width); }
+    .topbar { height: var(--topbar-height); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; padding: 0 var(--space-6); background: var(--color-bg-primary); position: sticky; top: 0; z-index: var(--z-sticky); gap: var(--space-3); }
+    .topbar-back { color: var(--color-text-tertiary); text-decoration: none; font: var(--text-body-md); transition: var(--transition-fast); }
+    .topbar-back:hover { color: var(--color-text-primary); }
+    .topbar-title { font: var(--text-heading-md); letter-spacing: var(--tracking-tight); }
+
+    .content { max-width: 960px; margin: 0 auto; padding: var(--space-6); }
+
+    /* Profile header */
+    .profile-header { display: flex; gap: var(--space-6); align-items: flex-start; margin-bottom: var(--space-8); padding-bottom: var(--space-6); border-bottom: 1px solid var(--color-border); }
+    .profile-avatar { width: 72px; height: 72px; border-radius: var(--radius-xl); background: var(--color-primary-100); color: var(--color-primary-600); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 28px; flex-shrink: 0; }
+    .profile-info { flex: 1; }
+    .profile-name { font: var(--text-heading-lg); margin-bottom: var(--space-1); }
+    .profile-role { font: var(--text-body-md); color: var(--color-text-secondary); margin-bottom: var(--space-3); }
+    .profile-tags { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .profile-tag { padding: 3px 10px; border-radius: var(--radius-full); font: var(--text-label-md); background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
+    .profile-status { display: flex; align-items: center; gap: var(--space-2); font: var(--text-body-sm); }
+    .status-dot { width: 8px; height: 8px; border-radius: var(--radius-full); }
+    .status-dot.active { background: var(--color-success); }
+    .status-dot.idle { background: var(--color-gray-300); }
+
+    .profile-actions { display: flex; gap: var(--space-2); flex-shrink: 0; }
+    .btn { padding: var(--space-2) var(--space-4); border-radius: var(--radius-md); font: var(--text-label-md); cursor: pointer; transition: var(--transition-fast); border: 1px solid var(--color-border); background: var(--color-bg-primary); color: var(--color-text-secondary); }
+    .btn:hover { background: var(--color-bg-secondary); border-color: var(--color-border-hover); }
+    .btn-primary { background: var(--color-primary-600); color: white; border-color: var(--color-primary-600); }
+    .btn-primary:hover { background: var(--color-primary-700); }
+
+    /* Metrics */
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: var(--space-8); }
+    .metric-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); }
+    .metric-label { font: var(--text-label-md); color: var(--color-text-tertiary); margin-bottom: var(--space-2); }
+    .metric-value { font: var(--text-heading-lg); letter-spacing: var(--tracking-tight); }
+    .metric-sub { font: var(--text-body-sm); color: var(--color-text-secondary); margin-top: var(--space-1); }
+
+    /* Two-column layout */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-bottom: var(--space-8); }
+    .section-title { font: var(--text-heading-sm); margin-bottom: var(--space-4); }
+
+    /* Capabilities */
+    .cap-list { display: flex; flex-direction: column; gap: var(--space-2); }
+    .cap-item { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    .cap-name { font: var(--text-body-md); font-weight: 500; }
+    .cap-level { display: flex; gap: 3px; }
+    .cap-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--color-bg-tertiary); }
+    .cap-dot.filled { background: var(--color-primary-500); }
+
+    /* History table */
+    .history-table { width: 100%; border-collapse: collapse; }
+    .history-table th { text-align: left; font: var(--text-label-md); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+    .history-table td { padding: var(--space-3); border-bottom: 1px solid var(--color-bg-tertiary); font: var(--text-body-sm); }
+    .history-table tr:hover td { background: var(--color-bg-secondary); }
+    .history-status { display: inline-block; padding: 2px 8px; border-radius: var(--radius-full); font: var(--text-label-sm); }
+    .history-status.done { background: var(--color-success-bg); color: var(--color-success-text); }
+    .history-status.progress { background: var(--color-info-bg); color: var(--color-info-text); }
+
+    /* Activity sparkline */
+    .sparkline { display: flex; align-items: flex-end; gap: 2px; height: 40px; }
+    .spark-bar { width: 4px; border-radius: 2px 2px 0 0; background: var(--color-primary-200); }
+    .spark-bar.high { background: var(--color-primary-500); }
+
+    @media (max-width: 900px) { .sidebar { display: none; } .main { margin-left: 0; } .metrics-row { grid-template-columns: repeat(2, 1fr); } .two-col { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .profile-header { flex-direction: column; } .metrics-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">O</div><span class="sidebar-logo-text">Orchestrix</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <a class="nav-item" href="02-dashboard.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="10" y="2" width="6" height="6" rx="1"/><rect x="2" y="10" width="6" height="6" rx="1"/><rect x="10" y="10" width="6" height="6" rx="1"/></svg>Dashboard</a>
+      <a class="nav-item" href="03-kanban.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="7" y="2" width="4" height="10" rx="1"/><rect x="12" y="2" width="4" height="12" rx="1"/></svg>Missions</a>
+      <a class="nav-item" href="04-gantt.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="4" x2="12" y2="4"/><line x1="5" y1="8" x2="16" y2="8"/><line x1="3" y1="12" x2="10" y2="12"/></svg>Timeline</a>
+      <a class="nav-item" href="05-orgchart.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="3" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="14" cy="11" r="2"/><line x1="9" y1="5" x2="4" y2="9"/><line x1="9" y1="5" x2="14" y2="9"/></svg>Organigramme</a>
+      <a class="nav-item" href="06-heatmap.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="3" height="3" rx="0.5"/><rect x="7" y="2" width="3" height="3" rx="0.5"/><rect x="12" y="2" width="3" height="3" rx="0.5"/><rect x="2" y="7" width="3" height="3" rx="0.5"/><rect x="7" y="7" width="3" height="3" rx="0.5"/><rect x="12" y="7" width="3" height="3" rx="0.5"/></svg>Activite</a>
+      <a class="nav-item" href="08-notifications.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2a4 4 0 0 1 4 4v3l2 2H3l2-2V6a4 4 0 0 1 4-4z"/><path d="M7.5 15a1.5 1.5 0 0 0 3 0"/></svg>Notifications</a>
+      <a class="nav-item active" href="09-agent-profile.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="6" r="3"/><path d="M3 16c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>Agents</a>
+    </nav>
+    <div class="sidebar-footer"><div class="avatar-sm">YB</div><div style="font: var(--text-body-sm);"><div style="font-weight:500;">Yves B.</div><div style="color: var(--color-text-tertiary); font-size:11px;">Administrateur</div></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <a class="topbar-back" href="02-dashboard.html">&larr; Agents</a>
+      <span style="color: var(--color-text-tertiary);">/</span>
+      <h1 class="topbar-title">Profil agent</h1>
+    </header>
+
+    <div class="content">
+      <!-- Profile header -->
+      <div class="profile-header">
+        <div class="profile-avatar">LM</div>
+        <div class="profile-info">
+          <div class="profile-name">Lead Dev</div>
+          <div class="profile-role">Developpeur principal — Equipe Engineering</div>
+          <div class="profile-tags">
+            <span class="profile-tag">TypeScript</span>
+            <span class="profile-tag">React</span>
+            <span class="profile-tag">Node.js</span>
+            <span class="profile-tag">PostgreSQL</span>
+            <span class="profile-tag">CI/CD</span>
+          </div>
+          <div class="profile-status" style="margin-top: var(--space-3);">
+            <span class="status-dot active"></span> Actif — derniere action il y a 2 min
+          </div>
+        </div>
+        <div class="profile-actions">
+          <button class="btn">Configurer</button>
+          <button class="btn-primary btn">Assigner mission</button>
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-label">Missions terminees</div>
+          <div class="metric-value">47</div>
+          <div class="metric-sub">+8 ce mois</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Taux de reussite</div>
+          <div class="metric-value">94%</div>
+          <div class="metric-sub">Moyenne equipe: 87%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Temps moyen</div>
+          <div class="metric-value">1.8h</div>
+          <div class="metric-sub">-0.3h vs mois dernier</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">En cours</div>
+          <div class="metric-value">3</div>
+          <div class="metric-sub">1 haute priorite</div>
+        </div>
+      </div>
+
+      <!-- Two columns -->
+      <div class="two-col">
+        <div>
+          <div class="section-title">Capacites</div>
+          <div class="cap-list">
+            <div class="cap-item">
+              <span class="cap-name">Backend API</span>
+              <div class="cap-level"><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div></div>
+            </div>
+            <div class="cap-item">
+              <span class="cap-name">Frontend React</span>
+              <div class="cap-level"><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot"></div></div>
+            </div>
+            <div class="cap-item">
+              <span class="cap-name">Base de donnees</span>
+              <div class="cap-level"><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot"></div></div>
+            </div>
+            <div class="cap-item">
+              <span class="cap-name">DevOps</span>
+              <div class="cap-level"><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot"></div><div class="cap-dot"></div></div>
+            </div>
+            <div class="cap-item">
+              <span class="cap-name">Tests</span>
+              <div class="cap-level"><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot filled"></div><div class="cap-dot"></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="section-title">Activite (30 derniers jours)</div>
+          <div class="sparkline" style="margin-bottom: var(--space-4);">
+            <div class="spark-bar" style="height:30%"></div><div class="spark-bar" style="height:50%"></div><div class="spark-bar high" style="height:70%"></div><div class="spark-bar" style="height:40%"></div><div class="spark-bar high" style="height:90%"></div><div class="spark-bar high" style="height:80%"></div><div class="spark-bar" style="height:20%"></div><div class="spark-bar" style="height:60%"></div><div class="spark-bar high" style="height:75%"></div><div class="spark-bar" style="height:45%"></div><div class="spark-bar high" style="height:85%"></div><div class="spark-bar" style="height:55%"></div><div class="spark-bar" style="height:35%"></div><div class="spark-bar high" style="height:95%"></div><div class="spark-bar high" style="height:70%"></div><div class="spark-bar" style="height:50%"></div><div class="spark-bar" style="height:30%"></div><div class="spark-bar high" style="height:80%"></div><div class="spark-bar" style="height:65%"></div><div class="spark-bar high" style="height:100%"></div><div class="spark-bar high" style="height:75%"></div><div class="spark-bar" style="height:40%"></div><div class="spark-bar" style="height:55%"></div><div class="spark-bar high" style="height:85%"></div><div class="spark-bar" style="height:60%"></div><div class="spark-bar high" style="height:70%"></div><div class="spark-bar" style="height:50%"></div><div class="spark-bar high" style="height:90%"></div><div class="spark-bar" style="height:45%"></div><div class="spark-bar high" style="height:80%"></div>
+          </div>
+          <div style="font: var(--text-body-sm); color: var(--color-text-secondary);">487 actions — pic le 8 avr. (32 actions)</div>
+        </div>
+      </div>
+
+      <!-- Mission history -->
+      <div class="section-title">Historique missions</div>
+      <table class="history-table">
+        <thead><tr><th>Mission</th><th>Statut</th><th>Duree</th><th>Date</th></tr></thead>
+        <tbody>
+          <tr><td style="font-weight:500;">API Agents v2</td><td><span class="history-status progress">En cours</span></td><td>3j (en cours)</td><td>10 avr.</td></tr>
+          <tr><td style="font-weight:500;">Configuration infra</td><td><span class="history-status done">Termine</span></td><td>2.5 jours</td><td>7 avr.</td></tr>
+          <tr><td style="font-weight:500;">Migration base donnees</td><td><span class="history-status done">Termine</span></td><td>1 jour</td><td>4 avr.</td></tr>
+          <tr><td style="font-weight:500;">Auth middleware</td><td><span class="history-status done">Termine</span></td><td>1.5 jours</td><td>2 avr.</td></tr>
+          <tr><td style="font-weight:500;">Setup CI/CD pipeline</td><td><span class="history-status done">Termine</span></td><td>2 jours</td><td>30 mars</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

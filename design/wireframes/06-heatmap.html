@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix - Carte Thermique Activite</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-body); background: var(--color-bg-primary); color: var(--color-text-primary); min-height: 100vh; display: flex; }
+
+    .sidebar { width: var(--sidebar-width); background: var(--color-bg-primary); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; padding: var(--space-4) 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-sticky); }
+    .sidebar-logo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-5); margin-bottom: var(--space-6); }
+    .sidebar-logo-icon { width: 32px; height: 32px; background: var(--color-primary-600); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: white; }
+    .sidebar-logo-text { font-weight: 600; font-size: 16px; color: var(--color-text-primary); letter-spacing: var(--tracking-tight); }
+    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--space-3); }
+    .nav-section-label { font: var(--text-label-sm); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-4) var(--space-3) var(--space-2); }
+    .nav-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--color-text-secondary); font: var(--text-body-md); text-decoration: none; transition: var(--transition-fast); cursor: pointer; }
+    .nav-item:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+    .nav-item.active { background: var(--color-primary-50); color: var(--color-primary-600); font-weight: 500; }
+    .nav-icon { width: 18px; height: 18px; opacity: 0.7; }
+    .nav-item.active .nav-icon { opacity: 1; }
+    .sidebar-footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-3); }
+    .avatar { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-primary-100); color: var(--color-primary-600); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+    .avatar-info { font: var(--text-body-sm); }
+    .avatar-name { font-weight: 500; color: var(--color-text-primary); }
+    .avatar-role { color: var(--color-text-tertiary); font-size: 11px; }
+
+    .main { flex: 1; margin-left: var(--sidebar-width); display: flex; flex-direction: column; }
+
+    .topbar { height: var(--topbar-height); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6); background: var(--color-bg-primary); position: sticky; top: 0; z-index: var(--z-sticky); }
+    .topbar-title { font: var(--text-heading-md); letter-spacing: var(--tracking-tight); }
+    .topbar-actions { display: flex; align-items: center; gap: var(--space-3); }
+
+    .filter-group { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+    .filter-btn { padding: var(--space-2) var(--space-3); font: var(--text-label-md); background: var(--color-bg-primary); border: none; cursor: pointer; color: var(--color-text-secondary); border-right: 1px solid var(--color-border); transition: var(--transition-fast); }
+    .filter-btn:last-child { border-right: none; }
+    .filter-btn:hover { background: var(--color-bg-secondary); }
+    .filter-btn.active { background: var(--color-primary-50); color: var(--color-primary-600); font-weight: 600; }
+
+    .content { padding: var(--space-6); flex: 1; }
+
+    /* Heatmap */
+    .heatmap-section { margin-bottom: var(--space-8); }
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+    .section-title { font: var(--text-heading-sm); }
+    .section-subtitle { font: var(--text-body-sm); color: var(--color-text-secondary); }
+
+    .heatmap-grid { display: flex; gap: 3px; }
+    .heatmap-column { display: flex; flex-direction: column; gap: 3px; }
+    .heatmap-cell { width: 14px; height: 14px; border-radius: 2px; background: var(--color-bg-tertiary); transition: var(--transition-fast); cursor: pointer; position: relative; }
+    .heatmap-cell:hover { outline: 2px solid var(--color-primary-400); outline-offset: 1px; }
+
+    .heatmap-cell.level-0 { background: var(--color-bg-tertiary); }
+    .heatmap-cell.level-1 { background: #dcfce7; }
+    .heatmap-cell.level-2 { background: #86efac; }
+    .heatmap-cell.level-3 { background: #22c55e; }
+    .heatmap-cell.level-4 { background: #15803d; }
+
+    .heatmap-labels { display: flex; gap: 3px; margin-bottom: var(--space-2); padding-left: 40px; }
+    .heatmap-week-label { width: 14px; text-align: center; font: var(--text-label-sm); color: var(--color-text-tertiary); }
+
+    .heatmap-row { display: flex; align-items: center; gap: var(--space-2); }
+    .heatmap-day-label { width: 32px; font: var(--text-label-sm); color: var(--color-text-tertiary); text-align: right; }
+
+    .heatmap-legend { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); font: var(--text-body-sm); color: var(--color-text-secondary); }
+    .heatmap-legend-cells { display: flex; gap: 3px; }
+
+    /* Stats cards */
+    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: var(--space-8); }
+    .stat-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-5); }
+    .stat-label { font: var(--text-label-md); color: var(--color-text-secondary); margin-bottom: var(--space-2); }
+    .stat-value { font: var(--text-display-sm); letter-spacing: var(--tracking-tight); }
+    .stat-change { font: var(--text-body-sm); margin-top: var(--space-1); }
+    .stat-change.positive { color: var(--color-success); }
+    .stat-change.negative { color: var(--color-error); }
+
+    /* Agent activity table */
+    .activity-table { width: 100%; border-collapse: collapse; }
+    .activity-table th { text-align: left; font: var(--text-label-md); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
+    .activity-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-bg-tertiary); font: var(--text-body-md); }
+    .activity-table tr:hover td { background: var(--color-bg-secondary); }
+
+    .agent-cell { display: flex; align-items: center; gap: var(--space-3); }
+    .agent-avatar { width: 28px; height: 28px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 11px; color: white; }
+
+    .mini-bars { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
+    .mini-bar { width: 6px; border-radius: 2px 2px 0 0; background: var(--color-primary-200); transition: var(--transition-fast); }
+    .mini-bar.high { background: var(--color-primary-500); }
+
+    @media (max-width: 900px) { .sidebar { display: none; } .main { margin-left: 0; } .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .stats-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">O</div><span class="sidebar-logo-text">Orchestrix</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <a class="nav-item" href="02-dashboard.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="10" y="2" width="6" height="6" rx="1"/><rect x="2" y="10" width="6" height="6" rx="1"/><rect x="10" y="10" width="6" height="6" rx="1"/></svg>Dashboard</a>
+      <a class="nav-item" href="03-kanban.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="7" y="2" width="4" height="10" rx="1"/><rect x="12" y="2" width="4" height="12" rx="1"/></svg>Missions</a>
+      <a class="nav-item" href="04-gantt.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="4" x2="12" y2="4"/><line x1="5" y1="8" x2="16" y2="8"/><line x1="3" y1="12" x2="10" y2="12"/></svg>Timeline</a>
+      <a class="nav-item" href="05-orgchart.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="3" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="14" cy="11" r="2"/><line x1="9" y1="5" x2="4" y2="9"/><line x1="9" y1="5" x2="14" y2="9"/></svg>Organigramme</a>
+      <a class="nav-item active" href="06-heatmap.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="3" height="3" rx="0.5"/><rect x="7" y="2" width="3" height="3" rx="0.5"/><rect x="12" y="2" width="3" height="3" rx="0.5"/><rect x="2" y="7" width="3" height="3" rx="0.5"/><rect x="7" y="7" width="3" height="3" rx="0.5"/><rect x="12" y="7" width="3" height="3" rx="0.5"/></svg>Activite</a>
+      <a class="nav-item" href="08-notifications.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2a4 4 0 0 1 4 4v3l2 2H3l2-2V6a4 4 0 0 1 4-4z"/><path d="M7.5 15a1.5 1.5 0 0 0 3 0"/></svg>Notifications</a>
+      <a class="nav-item" href="09-agent-profile.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="6" r="3"/><path d="M3 16c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>Agents</a>
+    </nav>
+    <div class="sidebar-footer"><div class="avatar">YB</div><div class="avatar-info"><div class="avatar-name">Yves B.</div><div class="avatar-role">Administrateur</div></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 class="topbar-title">Activite</h1>
+      <div class="topbar-actions">
+        <div class="filter-group">
+          <button class="filter-btn">7 jours</button>
+          <button class="filter-btn active">30 jours</button>
+          <button class="filter-btn">90 jours</button>
+          <button class="filter-btn">12 mois</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Actions totales</div>
+          <div class="stat-value">2 847</div>
+          <div class="stat-change positive">+12% vs mois dernier</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Jour le plus actif</div>
+          <div class="stat-value">8 avr.</div>
+          <div class="stat-change">142 actions</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Agents actifs</div>
+          <div class="stat-value">9 / 12</div>
+          <div class="stat-change positive">+2 cette semaine</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Moyenne / jour</div>
+          <div class="stat-value">94.9</div>
+          <div class="stat-change positive">+8% vs mois dernier</div>
+        </div>
+      </div>
+
+      <!-- Heatmap -->
+      <div class="heatmap-section">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Carte thermique d'activite</div>
+            <div class="section-subtitle">Contributions des 30 derniers jours — style GitHub</div>
+          </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+          <div class="heatmap-row" style="margin-bottom: 3px;">
+            <div class="heatmap-day-label"></div>
+            <div class="heatmap-grid" id="heatmap"></div>
+          </div>
+        </div>
+
+        <div class="heatmap-legend">
+          <span>Moins</span>
+          <div class="heatmap-legend-cells">
+            <div class="heatmap-cell level-0"></div>
+            <div class="heatmap-cell level-1"></div>
+            <div class="heatmap-cell level-2"></div>
+            <div class="heatmap-cell level-3"></div>
+            <div class="heatmap-cell level-4"></div>
+          </div>
+          <span>Plus</span>
+        </div>
+      </div>
+
+      <!-- Agent Activity -->
+      <div class="heatmap-section">
+        <div class="section-header">
+          <div class="section-title">Activite par agent</div>
+        </div>
+        <table class="activity-table">
+          <thead>
+            <tr><th>Agent</th><th>Actions (30j)</th><th>Tendance</th><th>Derniere activite</th><th>Statut</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div class="agent-cell"><div class="agent-avatar" style="background: #6366f1;">LM</div>Lead Dev</div></td>
+              <td>487</td>
+              <td><div class="mini-bars"><div class="mini-bar" style="height:40%"></div><div class="mini-bar" style="height:60%"></div><div class="mini-bar high" style="height:80%"></div><div class="mini-bar high" style="height:100%"></div><div class="mini-bar high" style="height:90%"></div><div class="mini-bar" style="height:50%"></div><div class="mini-bar high" style="height:70%"></div></div></td>
+              <td style="color: var(--color-text-secondary);">il y a 2 min</td>
+              <td><span style="color: var(--color-success); font-weight: 500;">Actif</span></td>
+            </tr>
+            <tr>
+              <td><div class="agent-cell"><div class="agent-avatar" style="background: #059669;">MR</div>DevOps</div></td>
+              <td>342</td>
+              <td><div class="mini-bars"><div class="mini-bar high" style="height:90%"></div><div class="mini-bar" style="height:40%"></div><div class="mini-bar" style="height:60%"></div><div class="mini-bar high" style="height:70%"></div><div class="mini-bar" style="height:30%"></div><div class="mini-bar high" style="height:80%"></div><div class="mini-bar" style="height:50%"></div></div></td>
+              <td style="color: var(--color-text-secondary);">il y a 15 min</td>
+              <td><span style="color: var(--color-success); font-weight: 500;">Actif</span></td>
+            </tr>
+            <tr>
+              <td><div class="agent-cell"><div class="agent-avatar" style="background: #d97706;">AB</div>Designer</div></td>
+              <td>256</td>
+              <td><div class="mini-bars"><div class="mini-bar" style="height:50%"></div><div class="mini-bar" style="height:40%"></div><div class="mini-bar high" style="height:70%"></div><div class="mini-bar" style="height:60%"></div><div class="mini-bar" style="height:45%"></div><div class="mini-bar" style="height:55%"></div><div class="mini-bar high" style="height:80%"></div></div></td>
+              <td style="color: var(--color-text-secondary);">il y a 1 h</td>
+              <td><span style="color: var(--color-success); font-weight: 500;">Actif</span></td>
+            </tr>
+            <tr>
+              <td><div class="agent-cell"><div class="agent-avatar" style="background: #9ca3af;">JP</div>QA</div></td>
+              <td>189</td>
+              <td><div class="mini-bars"><div class="mini-bar" style="height:60%"></div><div class="mini-bar" style="height:30%"></div><div class="mini-bar" style="height:20%"></div><div class="mini-bar" style="height:50%"></div><div class="mini-bar" style="height:40%"></div><div class="mini-bar" style="height:35%"></div><div class="mini-bar" style="height:25%"></div></div></td>
+              <td style="color: var(--color-text-secondary);">il y a 3 h</td>
+              <td><span style="color: var(--color-text-tertiary); font-weight: 500;">Inactif</span></td>
+            </tr>
+            <tr>
+              <td><div class="agent-cell"><div class="agent-avatar" style="background: #dc2626;">SC</div>Backend</div></td>
+              <td>412</td>
+              <td><div class="mini-bars"><div class="mini-bar high" style="height:80%"></div><div class="mini-bar high" style="height:95%"></div><div class="mini-bar high" style="height:70%"></div><div class="mini-bar" style="height:60%"></div><div class="mini-bar high" style="height:85%"></div><div class="mini-bar high" style="height:75%"></div><div class="mini-bar high" style="height:90%"></div></div></td>
+              <td style="color: var(--color-text-secondary);">il y a 5 min</td>
+              <td><span style="color: var(--color-success); font-weight: 500;">Actif</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Generate heatmap
+    const grid = document.getElementById('heatmap');
+    const days = 30;
+    const levels = [0,1,2,3,4];
+    for (let w = 0; w < Math.ceil(days/7); w++) {
+      const col = document.createElement('div');
+      col.className = 'heatmap-column';
+      for (let d = 0; d < 7 && (w*7+d) < days; d++) {
+        const cell = document.createElement('div');
+        const rand = Math.random();
+        let level = rand < 0.15 ? 0 : rand < 0.35 ? 1 : rand < 0.55 ? 2 : rand < 0.8 ? 3 : 4;
+        cell.className = 'heatmap-cell level-' + level;
+        cell.title = (w*7+d+1) + ' mars: ' + (level * 25 + Math.floor(Math.random()*20)) + ' actions';
+        col.appendChild(cell);
+      }
+      grid.appendChild(col);
+    }
+  </script>
+</body>
+</html>

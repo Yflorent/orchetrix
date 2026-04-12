@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix - Graphe Dependances</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-body); background: var(--color-bg-primary); color: var(--color-text-primary); min-height: 100vh; display: flex; }
+
+    .sidebar { width: var(--sidebar-width); background: var(--color-bg-primary); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; padding: var(--space-4) 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-sticky); }
+    .sidebar-logo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-5); margin-bottom: var(--space-6); }
+    .sidebar-logo-icon { width: 32px; height: 32px; background: var(--color-primary-600); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: white; }
+    .sidebar-logo-text { font-weight: 600; font-size: 16px; letter-spacing: var(--tracking-tight); }
+    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--space-3); }
+    .nav-section-label { font: var(--text-label-sm); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-4) var(--space-3) var(--space-2); }
+    .nav-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--color-text-secondary); font: var(--text-body-md); text-decoration: none; transition: var(--transition-fast); cursor: pointer; }
+    .nav-item:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+    .nav-item.active { background: var(--color-primary-50); color: var(--color-primary-600); font-weight: 500; }
+    .nav-icon { width: 18px; height: 18px; opacity: 0.7; }
+    .nav-item.active .nav-icon { opacity: 1; }
+    .sidebar-footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-3); }
+    .avatar { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-primary-100); color: var(--color-primary-600); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+
+    .main { flex: 1; margin-left: var(--sidebar-width); display: flex; flex-direction: column; }
+    .topbar { height: var(--topbar-height); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6); background: var(--color-bg-primary); position: sticky; top: 0; z-index: var(--z-sticky); }
+    .topbar-title { font: var(--text-heading-md); letter-spacing: var(--tracking-tight); }
+    .topbar-actions { display: flex; align-items: center; gap: var(--space-3); }
+
+    .filter-btn { padding: var(--space-2) var(--space-4); font: var(--text-label-md); background: var(--color-bg-primary); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; color: var(--color-text-secondary); transition: var(--transition-fast); }
+    .filter-btn:hover { background: var(--color-bg-secondary); border-color: var(--color-border-hover); }
+
+    .graph-container { flex: 1; position: relative; overflow: hidden; background: var(--color-bg-secondary); }
+
+    .graph-canvas { width: 100%; height: 100%; min-height: 600px; position: relative; }
+
+    .dep-node {
+      position: absolute;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      min-width: 180px;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+    .dep-node:hover { box-shadow: var(--shadow-md); border-color: var(--color-border-hover); }
+
+    .dep-node-title { font: var(--text-heading-sm); margin-bottom: var(--space-1); }
+    .dep-node-meta { font: var(--text-body-sm); color: var(--color-text-secondary); }
+    .dep-node-status { display: inline-block; padding: 2px 8px; border-radius: var(--radius-full); font: var(--text-label-sm); margin-top: var(--space-2); }
+
+    .status-done { background: var(--color-success-bg); color: var(--color-success-text); }
+    .status-progress { background: var(--color-info-bg); color: var(--color-info-text); }
+    .status-todo { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
+    .status-blocked { background: var(--color-error-bg); color: var(--color-error-text); }
+
+    .dep-node.critical { border-left: 3px solid var(--color-error); }
+    .dep-node.on-track { border-left: 3px solid var(--color-success); }
+    .dep-node.in-progress { border-left: 3px solid var(--color-primary-500); }
+
+    .graph-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    .graph-svg path { fill: none; stroke: var(--color-gray-300); stroke-width: 1.5; }
+    .graph-svg path.critical-path { stroke: var(--color-error); stroke-width: 2; stroke-dasharray: 6 4; }
+
+    .graph-legend {
+      position: absolute; bottom: var(--space-4); left: var(--space-4);
+      background: var(--color-surface); border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg); padding: var(--space-4);
+      box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: var(--space-2);
+      font: var(--text-body-sm); color: var(--color-text-secondary);
+    }
+    .legend-title { font: var(--text-label-md); color: var(--color-text-primary); margin-bottom: var(--space-1); }
+    .legend-row { display: flex; align-items: center; gap: var(--space-2); }
+    .legend-line { width: 20px; height: 2px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+    .graph-zoom {
+      position: absolute; top: var(--space-4); right: var(--space-4);
+      display: flex; flex-direction: column;
+      background: var(--color-surface); border: 1px solid var(--color-border);
+      border-radius: var(--radius-md); overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .zoom-btn { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: none; background: var(--color-surface); cursor: pointer; font-size: 18px; color: var(--color-text-secondary); transition: var(--transition-fast); }
+    .zoom-btn:hover { background: var(--color-bg-secondary); }
+    .zoom-btn + .zoom-btn { border-top: 1px solid var(--color-border); }
+
+    @media (max-width: 900px) { .sidebar { display: none; } .main { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">O</div><span class="sidebar-logo-text">Orchestrix</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <a class="nav-item" href="02-dashboard.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="10" y="2" width="6" height="6" rx="1"/><rect x="2" y="10" width="6" height="6" rx="1"/><rect x="10" y="10" width="6" height="6" rx="1"/></svg>Dashboard</a>
+      <a class="nav-item" href="03-kanban.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="7" y="2" width="4" height="10" rx="1"/><rect x="12" y="2" width="4" height="12" rx="1"/></svg>Missions</a>
+      <a class="nav-item" href="04-gantt.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="4" x2="12" y2="4"/><line x1="5" y1="8" x2="16" y2="8"/><line x1="3" y1="12" x2="10" y2="12"/></svg>Timeline</a>
+      <a class="nav-item" href="05-orgchart.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="3" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="14" cy="11" r="2"/><line x1="9" y1="5" x2="4" y2="9"/><line x1="9" y1="5" x2="14" y2="9"/></svg>Organigramme</a>
+      <a class="nav-item" href="06-heatmap.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="3" height="3" rx="0.5"/><rect x="7" y="2" width="3" height="3" rx="0.5"/><rect x="12" y="2" width="3" height="3" rx="0.5"/><rect x="2" y="7" width="3" height="3" rx="0.5"/><rect x="7" y="7" width="3" height="3" rx="0.5"/><rect x="12" y="7" width="3" height="3" rx="0.5"/></svg>Activite</a>
+      <a class="nav-item" href="08-notifications.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2a4 4 0 0 1 4 4v3l2 2H3l2-2V6a4 4 0 0 1 4-4z"/><path d="M7.5 15a1.5 1.5 0 0 0 3 0"/></svg>Notifications</a>
+      <a class="nav-item" href="09-agent-profile.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="6" r="3"/><path d="M3 16c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>Agents</a>
+    </nav>
+    <div class="sidebar-footer"><div class="avatar">YB</div><div style="font: var(--text-body-sm);"><div style="font-weight:500;">Yves B.</div><div style="color: var(--color-text-tertiary); font-size:11px;">Administrateur</div></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 class="topbar-title">Dependances</h1>
+      <div class="topbar-actions">
+        <button class="filter-btn">Chemin critique</button>
+        <button class="filter-btn">Filtrer par projet</button>
+      </div>
+    </header>
+
+    <div class="graph-container">
+      <div class="graph-canvas">
+        <svg class="graph-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+          <path d="M 230 85 C 300 85, 300 65, 370 65" />
+          <path d="M 230 85 C 300 85, 300 155, 370 155" />
+          <path d="M 550 65 C 620 65, 620 115, 690 115" />
+          <path d="M 550 155 C 620 155, 620 115, 690 115" />
+          <path d="M 230 275 C 300 275, 300 275, 370 275" />
+          <path d="M 550 275 C 620 275, 620 345, 690 345" class="critical-path" />
+          <path d="M 230 440 C 300 440, 300 345, 370 345" />
+          <path d="M 550 345 C 620 345, 620 345, 690 345" class="critical-path" />
+          <path d="M 870 115 C 900 115, 900 250, 870 345" style="stroke-dasharray: 4 4; opacity: 0.4;" />
+        </svg>
+
+        <!-- Row 1: Setup -->
+        <div class="dep-node on-track" style="left: 50px; top: 55px;">
+          <div class="dep-node-title">Configuration infra</div>
+          <div class="dep-node-meta">LM — 3 jours</div>
+          <div class="dep-node-status status-done">Termine</div>
+        </div>
+        <div class="dep-node on-track" style="left: 370px; top: 35px;">
+          <div class="dep-node-title">API Agents</div>
+          <div class="dep-node-meta">LM — 5 jours</div>
+          <div class="dep-node-status status-progress">En cours</div>
+        </div>
+        <div class="dep-node on-track" style="left: 370px; top: 125px;">
+          <div class="dep-node-title">Design System</div>
+          <div class="dep-node-meta">YB — 4 jours</div>
+          <div class="dep-node-status status-done">Termine</div>
+        </div>
+        <div class="dep-node in-progress" style="left: 690px; top: 80px;">
+          <div class="dep-node-title">Dashboard UI</div>
+          <div class="dep-node-meta">YB — 5 jours</div>
+          <div class="dep-node-status status-progress">En cours</div>
+        </div>
+
+        <!-- Row 2: Core -->
+        <div class="dep-node in-progress" style="left: 50px; top: 245px;">
+          <div class="dep-node-title">Auth & Securite</div>
+          <div class="dep-node-meta">SC — 4 jours</div>
+          <div class="dep-node-status status-progress">En cours</div>
+        </div>
+        <div class="dep-node in-progress" style="left: 370px; top: 245px;">
+          <div class="dep-node-title">Board Kanban</div>
+          <div class="dep-node-meta">MR — 4 jours</div>
+          <div class="dep-node-status status-progress">En cours</div>
+        </div>
+
+        <!-- Row 3: Integration -->
+        <div class="dep-node critical" style="left: 50px; top: 410px;">
+          <div class="dep-node-title">Organigramme</div>
+          <div class="dep-node-meta">YB — 3 jours</div>
+          <div class="dep-node-status status-blocked">Bloque</div>
+        </div>
+        <div class="dep-node critical" style="left: 370px; top: 315px;">
+          <div class="dep-node-title">Tests E2E</div>
+          <div class="dep-node-meta">JP — 2 jours</div>
+          <div class="dep-node-status status-todo">A faire</div>
+        </div>
+        <div class="dep-node critical" style="left: 690px; top: 315px;">
+          <div class="dep-node-title">Deploiement</div>
+          <div class="dep-node-meta">MR — 1 jour</div>
+          <div class="dep-node-status status-todo">A faire</div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="graph-legend">
+        <div class="legend-title">Legende</div>
+        <div class="legend-row"><div class="legend-line" style="background: var(--color-gray-300);"></div> Dependance</div>
+        <div class="legend-row"><div class="legend-line" style="background: var(--color-error); border-style: dashed;"></div> Chemin critique</div>
+        <div class="legend-row"><div class="legend-dot" style="background: var(--color-success);"></div> Termine</div>
+        <div class="legend-row"><div class="legend-dot" style="background: var(--color-primary-500);"></div> En cours</div>
+        <div class="legend-row"><div class="legend-dot" style="background: var(--color-error);"></div> Bloque / Critique</div>
+      </div>
+
+      <!-- Zoom -->
+      <div class="graph-zoom">
+        <button class="zoom-btn">+</button>
+        <button class="zoom-btn">−</button>
+        <button class="zoom-btn" style="font-size: 12px;">⟲</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

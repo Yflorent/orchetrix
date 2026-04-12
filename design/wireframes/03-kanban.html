@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix — Board Missions</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-primary);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--color-bg-primary);
+      border-right: 1px solid var(--color-border);
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: var(--z-sticky);
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-4) 0;
+    }
+
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-5);
+      margin-bottom: var(--space-5);
+    }
+
+    .sidebar-logo-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--color-primary-500);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fff;
+      letter-spacing: -0.5px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-logo-text {
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--color-text-primary);
+      letter-spacing: var(--tracking-tight);
+    }
+
+    .nav-section-label {
+      font: var(--text-label-sm);
+      color: var(--color-text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      padding: var(--space-4) var(--space-5) var(--space-1);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-4);
+      margin: 1px var(--space-2);
+      border-radius: var(--radius-md);
+      font: var(--text-body-md);
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      text-decoration: none;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .nav-item:hover {
+      background: var(--color-bg-secondary);
+      color: var(--color-text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--color-primary-50);
+      color: var(--color-primary-600);
+      font-weight: 500;
+    }
+
+    .nav-item .nav-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      opacity: 0.7;
+    }
+
+    .nav-item.active .nav-icon { opacity: 1; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: var(--space-4) var(--space-4) var(--space-2);
+      border-top: 1px solid var(--color-border);
+    }
+
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-2);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+    }
+
+    .user-row:hover { background: var(--color-bg-secondary); }
+
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-full);
+      background: var(--color-primary-100);
+      color: var(--color-primary-600);
+      font-weight: 600;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font: var(--text-label-md); color: var(--color-text-primary); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-role { font: var(--text-label-sm); color: var(--color-text-tertiary); }
+
+    /* ── Main ── */
+    .main {
+      flex: 1;
+      margin-left: var(--sidebar-width);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      height: var(--topbar-height);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-8);
+      background: var(--color-bg-primary);
+      position: sticky;
+      top: 0;
+      z-index: var(--z-sticky);
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .page-title {
+      font: var(--text-heading-sm);
+      color: var(--color-text-primary);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-8);
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg-primary);
+      flex-shrink: 0;
+      gap: var(--space-4);
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    /* Filter tab group */
+    .filter-tabs {
+      display: flex;
+      gap: 2px;
+      background: var(--color-bg-tertiary);
+      border-radius: var(--radius-md);
+      padding: 2px;
+      border: 1px solid var(--color-border);
+    }
+
+    .filter-tab {
+      font: var(--text-label-md);
+      padding: 5px var(--space-3);
+      border-radius: 4px;
+      border: none;
+      background: transparent;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .filter-tab:hover { color: var(--color-text-primary); }
+
+    .filter-tab.active {
+      background: #fff;
+      color: var(--color-text-primary);
+      font-weight: 500;
+      box-shadow: var(--shadow-xs);
+    }
+
+    /* Search */
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 5px var(--space-3);
+      background: var(--color-bg-primary);
+      transition: border-color var(--transition-fast);
+    }
+
+    .search-wrapper:focus-within { border-color: var(--color-primary-400); }
+
+    .search-icon {
+      color: var(--color-text-tertiary);
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      border: none;
+      outline: none;
+      font: var(--text-body-sm);
+      color: var(--color-text-primary);
+      background: transparent;
+      width: 180px;
+    }
+
+    .search-input::placeholder { color: var(--color-text-tertiary); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font: var(--text-label-md);
+      font-family: var(--font-body);
+      padding: 6px var(--space-3);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-primary);
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: var(--color-border-hover);
+      color: var(--color-text-primary);
+      background: var(--color-bg-secondary);
+    }
+
+    .btn-primary {
+      background: var(--color-primary-500);
+      border-color: var(--color-primary-500);
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .btn-primary:hover {
+      background: var(--color-primary-600);
+      border-color: var(--color-primary-600);
+      color: #fff;
+    }
+
+    /* ── Kanban Board ── */
+    .kanban-board {
+      display: flex;
+      gap: var(--space-5);
+      padding: var(--space-6) var(--space-8);
+      overflow-x: auto;
+      flex: 1;
+      align-items: flex-start;
+      background: var(--color-bg-secondary);
+    }
+
+    .kanban-column {
+      min-width: 288px;
+      width: 288px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    /* Column header */
+    .column-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-1) var(--space-1);
+    }
+
+    .column-title-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .column-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-full);
+      flex-shrink: 0;
+    }
+
+    .dot-todo      { background: #9ca3af; }
+    .dot-progress  { background: var(--color-primary-500); }
+    .dot-review    { background: #f59e0b; }
+    .dot-done      { background: var(--color-success); }
+
+    .column-name {
+      font: var(--text-label-lg);
+      font-weight: 600;
+      color: var(--color-text-primary);
+    }
+
+    .column-count {
+      font: var(--text-label-sm);
+      color: var(--color-text-tertiary);
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border);
+      padding: 1px 7px;
+      border-radius: var(--radius-full);
+      min-width: 22px;
+      text-align: center;
+    }
+
+    .column-header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .col-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: none;
+      color: var(--color-text-tertiary);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all var(--transition-fast);
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .col-btn:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+    }
+
+    /* Card list drop zone */
+    .column-cards {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      min-height: 120px;
+      border-radius: var(--radius-lg);
+      padding: var(--space-1);
+    }
+
+    /* ── Mission Card ── */
+    .mission-card {
+      background: #fff;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3) var(--space-4);
+      cursor: grab;
+      transition: box-shadow var(--transition-normal), transform var(--transition-normal), border-color var(--transition-fast);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      position: relative;
+    }
+
+    .mission-card:hover {
+      box-shadow: var(--shadow-md);
+      border-color: var(--color-border-hover);
+      transform: translateY(-1px);
+    }
+
+    .mission-card:active {
+      cursor: grabbing;
+    }
+
+    /* Drag handle */
+    .drag-handle {
+      position: absolute;
+      top: 10px;
+      left: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      padding: 2px;
+      cursor: grab;
+    }
+
+    .mission-card:hover .drag-handle { display: flex; }
+
+    .drag-dot-row {
+      display: flex;
+      gap: 2px;
+    }
+
+    .drag-dot {
+      width: 3px;
+      height: 3px;
+      border-radius: var(--radius-full);
+      background: var(--color-text-tertiary);
+    }
+
+    /* Card top row */
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    /* Priority tag */
+    .priority-tag {
+      font: var(--text-label-sm);
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      white-space: nowrap;
+    }
+
+    .priority-haute   { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+    .priority-moyenne { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .priority-basse   { background: var(--color-gray-100); color: var(--color-gray-500); border: 1px solid var(--color-gray-200); }
+
+    /* Card title */
+    .card-title {
+      font: var(--text-body-md);
+      font-weight: 500;
+      color: var(--color-text-primary);
+      line-height: 1.45;
+    }
+
+    /* Card desc */
+    .card-desc {
+      font: var(--text-body-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Card footer */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--color-border);
+      gap: var(--space-2);
+    }
+
+    .card-agent {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .agent-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--radius-full);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .agent-label {
+      font: var(--text-label-sm);
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-due {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font: var(--text-label-sm);
+      color: var(--color-text-tertiary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .card-due svg { flex-shrink: 0; }
+
+    .due-overdue { color: var(--color-error); }
+
+    /* Done column card style */
+    .card-done .card-title { text-decoration: line-through; color: var(--color-text-tertiary); }
+    .card-done { opacity: 0.72; }
+
+    /* Add card button */
+    .add-card-btn {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font: var(--text-label-md);
+      color: var(--color-text-tertiary);
+      padding: var(--space-2) var(--space-2);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+      transition: all var(--transition-fast);
+    }
+
+    .add-card-btn:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-secondary);
+    }
+
+    /* ── Scrollbar ── */
+    .kanban-board::-webkit-scrollbar { height: 6px; }
+    .kanban-board::-webkit-scrollbar-track { background: transparent; }
+    .kanban-board::-webkit-scrollbar-thumb { background: var(--color-gray-300); border-radius: 3px; }
+    .kanban-board::-webkit-scrollbar-thumb:hover { background: var(--color-gray-400); }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      .kanban-board { padding: var(--space-4); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">Ox</div>
+      <span class="sidebar-logo-text">Orchestrix</span>
+    </div>
+
+    <nav style="flex:1; display:flex; flex-direction:column;">
+      <span class="nav-section-label">Principal</span>
+
+      <a class="nav-item" href="02-dashboard.html">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="1" width="6" height="6" rx="1"/>
+          <rect x="9" y="1" width="6" height="6" rx="1"/>
+          <rect x="1" y="9" width="6" height="6" rx="1"/>
+          <rect x="9" y="9" width="6" height="6" rx="1"/>
+        </svg>
+        Dashboard
+      </a>
+
+      <a class="nav-item active" href="#">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="2" width="4" height="12" rx="1"/>
+          <rect x="6" y="2" width="4" height="9" rx="1"/>
+          <rect x="11" y="2" width="4" height="7" rx="1"/>
+        </svg>
+        Missions
+      </a>
+
+      <a class="nav-item" href="04-gantt.html">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="3" width="8" height="3" rx="1"/>
+          <rect x="5" y="7" width="9" height="3" rx="1"/>
+          <rect x="2" y="11" width="6" height="3" rx="1"/>
+        </svg>
+        Timeline
+      </a>
+
+      <a class="nav-item" href="05-orgchart.html">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="8" cy="3" r="2"/>
+          <circle cx="3" cy="12" r="2"/>
+          <circle cx="13" cy="12" r="2"/>
+          <path d="M8 5v2M8 7l-5 3M8 7l5 3"/>
+        </svg>
+        Organigramme
+      </a>
+
+      <span class="nav-section-label">Analytique</span>
+
+      <a class="nav-item" href="06-heatmap.html">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M8 1C5 1 2 4 2 8s3 7 6 7"/>
+          <path d="M8 1c3 0 6 3 6 7s-3 7-6 7"/>
+          <path d="M1 8h14"/>
+        </svg>
+        Activite
+      </a>
+
+      <a class="nav-item" href="07-dependencies.html">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="3" cy="8" r="2"/>
+          <circle cx="13" cy="4" r="2"/>
+          <circle cx="13" cy="12" r="2"/>
+          <path d="M5 7.5l6-3M5 8.5l6 3"/>
+        </svg>
+        Dependances
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-row">
+        <div class="user-avatar">JD</div>
+        <div class="user-info">
+          <div class="user-name">Jean Dupont</div>
+          <div class="user-role">Administrateur</div>
+        </div>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#9ca3af" stroke-width="1.5">
+          <circle cx="7" cy="3" r="0.5" fill="#9ca3af"/>
+          <circle cx="7" cy="7" r="0.5" fill="#9ca3af"/>
+          <circle cx="7" cy="11" r="0.5" fill="#9ca3af"/>
+        </svg>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">Board Missions</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="search-wrapper">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="6" cy="6" r="4.5"/>
+            <path d="M9.5 9.5l3 3"/>
+          </svg>
+          <input class="search-input" type="text" placeholder="Rechercher une mission…">
+        </div>
+        <button class="btn">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M1 3h11M3 6.5h7M5 10h3"/>
+          </svg>
+          Filtrer
+        </button>
+        <button class="btn btn-primary">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 1v10M1 6h10"/>
+          </svg>
+          Nouvelle mission
+        </button>
+      </div>
+    </header>
+
+    <!-- Toolbar (filter tabs) -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="filter-tabs">
+          <button class="filter-tab active">Tous</button>
+          <button class="filter-tab">Mes missions</button>
+          <button class="filter-tab">Equipe</button>
+        </div>
+        <button class="btn">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="4" cy="6.5" r="2"/>
+            <circle cx="9" cy="3.5" r="2"/>
+            <path d="M1 6.5h1M6 6.5h6M1 3.5h6M11 3.5h1"/>
+          </svg>
+          Trier
+        </button>
+      </div>
+      <div class="toolbar-right">
+        <span style="font:var(--text-label-sm); color:var(--color-text-tertiary);">12 missions</span>
+      </div>
+    </div>
+
+    <!-- ── Kanban Board ── -->
+    <div class="kanban-board">
+
+      <!-- COLONNE : A faire (3) -->
+      <div class="kanban-column">
+        <div class="column-header">
+          <div class="column-title-group">
+            <span class="column-dot dot-todo"></span>
+            <span class="column-name">A faire</span>
+            <span class="column-count">3</span>
+          </div>
+          <div class="column-header-actions">
+            <button class="col-btn" title="Ajouter une mission">+</button>
+          </div>
+        </div>
+
+        <div class="column-cards">
+
+          <!-- Card 1 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-haute">Haute</span>
+            </div>
+            <div class="card-title">Configurer les environnements de staging</div>
+            <div class="card-desc">Provisionnement Kubernetes, variables d'env, secrets.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#6366f1;">AL</div>
+                <span class="agent-label">Agent Lior</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                14 avr.
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-moyenne">Moyenne</span>
+            </div>
+            <div class="card-title">Rediger les specs API agents v2</div>
+            <div class="card-desc">Endpoints, contrats de donnees, versioning REST.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#0ea5e9;">NS</div>
+                <span class="agent-label">Agent Nova</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                17 avr.
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-basse">Basse</span>
+            </div>
+            <div class="card-title">Audit accessibilite WCAG 2.1 de l'interface</div>
+            <div class="card-desc">Contraste, navigation clavier, lecteurs d'ecran.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#8b5cf6;">MK</div>
+                <span class="agent-label">Agent Maya</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                22 avr.
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <button class="add-card-btn">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6.5 1v11M1 6.5h11"/>
+          </svg>
+          Ajouter une mission
+        </button>
+      </div>
+
+      <!-- COLONNE : En cours (4) -->
+      <div class="kanban-column">
+        <div class="column-header">
+          <div class="column-title-group">
+            <span class="column-dot dot-progress"></span>
+            <span class="column-name">En cours</span>
+            <span class="column-count">4</span>
+          </div>
+          <div class="column-header-actions">
+            <button class="col-btn" title="Ajouter une mission">+</button>
+          </div>
+        </div>
+
+        <div class="column-cards">
+
+          <!-- Card 1 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-haute">Haute</span>
+            </div>
+            <div class="card-title">Integrer le moteur de routage des agents</div>
+            <div class="card-desc">Allocation dynamique, file d'attente, priorites.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#6366f1;">AL</div>
+                <span class="agent-label">Agent Lior</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                12 avr.
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-haute">Haute</span>
+            </div>
+            <div class="card-title">Tableau de bord des metriques temps reel</div>
+            <div class="card-desc">Websockets, graphiques live, indicateurs SLA.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#059669;">RX</div>
+                <span class="agent-label">Agent Rex</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                <span class="due-overdue">10 avr.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-moyenne">Moyenne</span>
+            </div>
+            <div class="card-title">Systeme de notifications et alertes</div>
+            <div class="card-desc">Email, in-app, webhooks, preferences utilisateur.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#0ea5e9;">NS</div>
+                <span class="agent-label">Agent Nova</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                15 avr.
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-moyenne">Moyenne</span>
+            </div>
+            <div class="card-title">Modelisation du schema de base de donnees</div>
+            <div class="card-desc">Entites, relations, migrations, indexation.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#f59e0b;">IB</div>
+                <span class="agent-label">Agent Iobe</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                18 avr.
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <button class="add-card-btn">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6.5 1v11M1 6.5h11"/>
+          </svg>
+          Ajouter une mission
+        </button>
+      </div>
+
+      <!-- COLONNE : En revue (2) -->
+      <div class="kanban-column">
+        <div class="column-header">
+          <div class="column-title-group">
+            <span class="column-dot dot-review"></span>
+            <span class="column-name">En revue</span>
+            <span class="column-count">2</span>
+          </div>
+          <div class="column-header-actions">
+            <button class="col-btn" title="Ajouter une mission">+</button>
+          </div>
+        </div>
+
+        <div class="column-cards">
+
+          <!-- Card 1 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-haute">Haute</span>
+            </div>
+            <div class="card-title">Authentification SSO et gestion des roles</div>
+            <div class="card-desc">SAML 2.0, OIDC, RBAC multi-niveaux, audit trail.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#8b5cf6;">MK</div>
+                <span class="agent-label">Agent Maya</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                11 avr.
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="mission-card">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-basse">Basse</span>
+            </div>
+            <div class="card-title">Page d'onboarding et guide de demarrage</div>
+            <div class="card-desc">Tutoriel interactif, checklist, import de donnees.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#059669;">RX</div>
+                <span class="agent-label">Agent Rex</span>
+              </div>
+              <div class="card-due">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="1" y="2" width="9" height="8.5" rx="1"/>
+                  <path d="M3 1v2M8 1v2M1 5h9"/>
+                </svg>
+                13 avr.
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <button class="add-card-btn">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6.5 1v11M1 6.5h11"/>
+          </svg>
+          Ajouter une mission
+        </button>
+      </div>
+
+      <!-- COLONNE : Termine (3) -->
+      <div class="kanban-column">
+        <div class="column-header">
+          <div class="column-title-group">
+            <span class="column-dot dot-done"></span>
+            <span class="column-name">Termine</span>
+            <span class="column-count">3</span>
+          </div>
+          <div class="column-header-actions">
+            <button class="col-btn" title="Ajouter une mission">+</button>
+          </div>
+        </div>
+
+        <div class="column-cards">
+
+          <!-- Card 1 -->
+          <div class="mission-card card-done">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-haute">Haute</span>
+            </div>
+            <div class="card-title">Mise en place du monorepo et CI/CD</div>
+            <div class="card-desc">Turborepo, GitHub Actions, linting, tests auto.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#6366f1;">AL</div>
+                <span class="agent-label">Agent Lior</span>
+              </div>
+              <div class="card-due" style="color:var(--color-success);">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M2 5.5l2.5 2.5 4.5-4.5"/>
+                  <circle cx="5.5" cy="5.5" r="4.5"/>
+                </svg>
+                Termine
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="mission-card card-done">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-moyenne">Moyenne</span>
+            </div>
+            <div class="card-title">Design system et tokens CSS</div>
+            <div class="card-desc">Palette, typographie, espacements, composants.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#8b5cf6;">MK</div>
+                <span class="agent-label">Agent Maya</span>
+              </div>
+              <div class="card-due" style="color:var(--color-success);">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M2 5.5l2.5 2.5 4.5-4.5"/>
+                  <circle cx="5.5" cy="5.5" r="4.5"/>
+                </svg>
+                Termine
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="mission-card card-done">
+            <div class="drag-handle">
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+              <div class="drag-dot-row"><span class="drag-dot"></span><span class="drag-dot"></span></div>
+            </div>
+            <div class="card-top">
+              <span class="priority-tag priority-basse">Basse</span>
+            </div>
+            <div class="card-title">Cadrage produit et feuille de route Q2</div>
+            <div class="card-desc">OKR, epics, stories, priorisation MoSCoW.</div>
+            <div class="card-footer">
+              <div class="card-agent">
+                <div class="agent-avatar" style="background:#f59e0b;">IB</div>
+                <span class="agent-label">Agent Iobe</span>
+              </div>
+              <div class="card-due" style="color:var(--color-success);">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M2 5.5l2.5 2.5 4.5-4.5"/>
+                  <circle cx="5.5" cy="5.5" r="4.5"/>
+                </svg>
+                Termine
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <button class="add-card-btn">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6.5 1v11M1 6.5h11"/>
+          </svg>
+          Ajouter une mission
+        </button>
+      </div>
+
+    </div>
+  </main>
+
+</body>
+</html>

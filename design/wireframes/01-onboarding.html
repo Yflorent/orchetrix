@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix — Configuration de l'organisation</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-primary);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ─── Sidebar ─────────────────────────────────── */
+
+    .sidebar {
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-width);
+      background: var(--color-bg-primary);
+      border-right: 1px solid var(--color-border);
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-6) 0;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: var(--z-sticky);
+    }
+
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: 0 var(--space-5) var(--space-6);
+      border-bottom: 1px solid var(--color-border);
+      margin-bottom: var(--space-4);
+    }
+
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      background: var(--color-primary-500);
+      border-radius: var(--radius-lg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .logo-mark svg {
+      width: 18px;
+      height: 18px;
+      fill: white;
+    }
+
+    .logo-text {
+      font: var(--text-heading-sm);
+      color: var(--color-text-primary);
+      letter-spacing: var(--tracking-tight);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 0 var(--space-3);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-section-label {
+      font: var(--text-label-sm);
+      color: var(--color-text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      padding: var(--space-3) var(--space-2) var(--space-1);
+      margin-top: var(--space-3);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+      text-decoration: none;
+      color: var(--color-text-secondary);
+      font: var(--text-label-lg);
+      user-select: none;
+    }
+
+    .nav-item:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--color-primary-50);
+      color: var(--color-primary-600);
+    }
+
+    .nav-item.active .nav-icon {
+      color: var(--color-primary-500);
+    }
+
+    .nav-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      opacity: 0.8;
+    }
+
+    .nav-item.active .nav-icon {
+      opacity: 1;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      background: var(--color-primary-100);
+      color: var(--color-primary-600);
+      font: var(--text-label-sm);
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      min-width: 20px;
+      text-align: center;
+    }
+
+    .sidebar-footer {
+      padding: var(--space-4) var(--space-5) 0;
+      border-top: 1px solid var(--color-border);
+      margin-top: var(--space-4);
+    }
+
+    .sidebar-user {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+      background: var(--color-bg-tertiary);
+      border-radius: var(--radius-full);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: var(--text-label-md);
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      flex-shrink: 0;
+    }
+
+    .user-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .user-name {
+      font: var(--text-label-lg);
+      color: var(--color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-role {
+      font: var(--text-label-sm);
+      color: var(--color-text-tertiary);
+    }
+
+    /* ─── Main Content ─────────────────────────────── */
+
+    .main {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      background: var(--color-bg-secondary);
+    }
+
+    /* ─── Topbar ───────────────────────────────────── */
+
+    .topbar {
+      height: var(--topbar-height);
+      background: var(--color-bg-primary);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      padding: 0 var(--space-8);
+      gap: var(--space-4);
+      position: sticky;
+      top: 0;
+      z-index: var(--z-sticky);
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font: var(--text-body-md);
+      color: var(--color-text-tertiary);
+    }
+
+    .breadcrumb-sep {
+      color: var(--color-border-hover);
+    }
+
+    .breadcrumb-current {
+      color: var(--color-text-secondary);
+      font-weight: 500;
+    }
+
+    .topbar-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .topbar-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-primary);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--color-text-secondary);
+      transition: all var(--transition-fast);
+    }
+
+    .topbar-btn:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+      border-color: var(--color-border-hover);
+    }
+
+    /* ─── Content Area ─────────────────────────────── */
+
+    .content {
+      flex: 1;
+      padding: var(--space-10) var(--space-8);
+      max-width: var(--content-max-width);
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ─── Page Header ──────────────────────────────── */
+
+    .page-header {
+      margin-bottom: var(--space-10);
+    }
+
+    .step-track {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: var(--space-8);
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .step-pill {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-full);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: var(--text-label-md);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .step-pill.done {
+      background: var(--color-success);
+      color: white;
+    }
+
+    .step-pill.current {
+      background: var(--color-primary-500);
+      color: white;
+    }
+
+    .step-pill.pending {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-tertiary);
+    }
+
+    .step-name {
+      font: var(--text-label-md);
+      white-space: nowrap;
+    }
+
+    .step-name.current {
+      color: var(--color-text-primary);
+      font-weight: 600;
+    }
+
+    .step-name.pending {
+      color: var(--color-text-tertiary);
+    }
+
+    .step-connector {
+      flex: 1;
+      height: 1px;
+      background: var(--color-border);
+      margin: 0 var(--space-3);
+      min-width: var(--space-8);
+    }
+
+    .step-connector.done {
+      background: var(--color-success);
+    }
+
+    .page-heading {
+      font: var(--text-display-sm);
+      color: var(--color-text-primary);
+      letter-spacing: var(--tracking-tight);
+      margin-bottom: var(--space-2);
+    }
+
+    .page-subtitle {
+      font: var(--text-body-lg);
+      color: var(--color-text-secondary);
+      max-width: 520px;
+    }
+
+    /* ─── Template Cards Grid ──────────────────────── */
+
+    .templates-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-5);
+      margin-bottom: var(--space-10);
+    }
+
+    .template-card {
+      background: var(--color-bg-primary);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      padding: var(--space-6);
+      cursor: pointer;
+      transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      position: relative;
+      outline: none;
+    }
+
+    .template-card:hover {
+      border-color: var(--color-border-hover);
+      box-shadow: var(--shadow-md);
+    }
+
+    .template-card:focus-visible {
+      border-color: var(--color-primary-500);
+      box-shadow: 0 0 0 3px var(--color-primary-100);
+    }
+
+    .template-card.selected {
+      border-color: var(--color-primary-500);
+      box-shadow: var(--shadow-sm), 0 0 0 3px var(--color-primary-100);
+    }
+
+    .recommended-badge {
+      position: absolute;
+      top: -1px;
+      right: var(--space-5);
+      background: var(--color-primary-500);
+      color: white;
+      font: var(--text-label-sm);
+      font-weight: 600;
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      padding: 3px var(--space-3) 4px;
+      border-radius: 0 0 var(--radius-md) var(--radius-md);
+    }
+
+    /* Card Top: Icon + Title */
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-4);
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-lg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 20px;
+    }
+
+    .card-icon.startup {
+      background: #ecfdf5;
+    }
+
+    .card-icon.agence {
+      background: var(--color-primary-50);
+    }
+
+    .card-icon.enterprise {
+      background: #eff6ff;
+    }
+
+    .card-meta {
+      flex: 1;
+    }
+
+    .card-title {
+      font: var(--text-heading-sm);
+      color: var(--color-text-primary);
+      margin-bottom: 2px;
+    }
+
+    .card-count {
+      font: var(--text-label-md);
+      color: var(--color-text-tertiary);
+    }
+
+    .selected-check {
+      width: 20px;
+      height: 20px;
+      border-radius: var(--radius-full);
+      border: 2px solid var(--color-border);
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-bg-primary);
+    }
+
+    .template-card.selected .selected-check {
+      background: var(--color-primary-500);
+      border-color: var(--color-primary-500);
+    }
+
+    .selected-check svg {
+      display: none;
+    }
+
+    .template-card.selected .selected-check svg {
+      display: block;
+    }
+
+    /* Description */
+    .card-desc {
+      font: var(--text-body-md);
+      color: var(--color-text-secondary);
+      line-height: 1.55;
+    }
+
+    /* ─── Mini Org Chart ──────────────────────────── */
+
+    .org-preview {
+      background: var(--color-bg-secondary);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) var(--space-3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    .org-row {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: var(--space-2);
+      width: 100%;
+      position: relative;
+    }
+
+    /* Vertical connector between rows */
+    .org-vline {
+      width: 1px;
+      height: 12px;
+      background: var(--color-border-hover);
+      margin: 0 auto;
+    }
+
+    /* Horizontal line spanning children */
+    .org-hline-wrap {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      position: relative;
+      height: 12px;
+    }
+
+    .org-hline-wrap::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 22%;
+      right: 22%;
+      height: 1px;
+      background: var(--color-border-hover);
+    }
+
+    .org-hline-wrap.wide::before {
+      left: 12%;
+      right: 12%;
+    }
+
+    .org-hline-wrap.narrow::before {
+      left: 28%;
+      right: 28%;
+    }
+
+    /* Downward tick per node */
+    .org-hline-wrap .tick {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+
+    .org-hline-wrap .tick::after {
+      content: '';
+      display: block;
+      width: 1px;
+      height: 12px;
+      background: var(--color-border-hover);
+    }
+
+    .org-node {
+      font: var(--text-label-sm);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      line-height: 1.4;
+    }
+
+    .org-node.root {
+      background: var(--color-primary-500);
+      color: white;
+      font-weight: 600;
+    }
+
+    .org-node.mid {
+      background: var(--color-primary-100);
+      color: var(--color-primary-700);
+      font-weight: 500;
+    }
+
+    .org-node.leaf {
+      background: var(--color-bg-primary);
+      color: var(--color-text-secondary);
+      border: 1px solid var(--color-border);
+    }
+
+    /* ─── Tags ──────────────────────────────────────── */
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+    }
+
+    .tag {
+      font: var(--text-label-sm);
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-secondary);
+      border: 1px solid var(--color-border);
+    }
+
+    /* ─── Card Footer ─────────────────────────────── */
+
+    .card-footer {
+      margin-top: auto;
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .card-bestfor {
+      font: var(--text-body-sm);
+      color: var(--color-text-tertiary);
+      flex: 1;
+    }
+
+    .card-bestfor strong {
+      color: var(--color-text-secondary);
+      font-weight: 500;
+    }
+
+    .btn-choose {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-primary);
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-choose:hover {
+      border-color: var(--color-primary-400);
+      color: var(--color-primary-600);
+      background: var(--color-primary-50);
+    }
+
+    .template-card.selected .btn-choose {
+      background: var(--color-primary-500);
+      color: white;
+      border-color: var(--color-primary-500);
+    }
+
+    /* ─── Page Actions ─────────────────────────────── */
+
+    .page-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-4);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--color-border);
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+      width: 100%;
+    }
+
+    .btn-primary {
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 600;
+      padding: var(--space-3) var(--space-6);
+      border: none;
+      border-radius: var(--radius-lg);
+      background: var(--color-primary-500);
+      color: white;
+      cursor: pointer;
+      transition: background var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary:hover {
+      background: var(--color-primary-600);
+      box-shadow: var(--shadow-md);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-primary svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .btn-skip {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-text-tertiary);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      transition: color var(--transition-fast);
+      padding: 0;
+      margin-left: auto;
+    }
+
+    .btn-skip:hover {
+      color: var(--color-text-secondary);
+      text-decoration: underline;
+    }
+
+    .selection-status {
+      font: var(--text-body-md);
+      color: var(--color-text-tertiary);
+    }
+
+    .selection-status span {
+      color: var(--color-primary-600);
+      font-weight: 500;
+    }
+
+    /* ─── Responsive ───────────────────────────────── */
+
+    @media (max-width: 1100px) {
+      .templates-grid {
+        grid-template-columns: 1fr;
+        max-width: 560px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        transform: translateX(-100%);
+        transition: transform var(--transition-normal);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .main {
+        margin-left: 0;
+      }
+
+      .topbar {
+        padding: 0 var(--space-5);
+      }
+
+      .mobile-menu-btn {
+        display: flex !important;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .content {
+        padding: var(--space-6) var(--space-5);
+      }
+
+      .step-track {
+        display: none;
+      }
+
+      .page-heading {
+        font-size: 22px;
+      }
+
+      .page-actions .actions-row {
+        flex-wrap: wrap;
+      }
+
+      .btn-skip {
+        margin-left: 0;
+        width: 100%;
+        text-align: center;
+      }
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 32px;
+      height: 32px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-primary);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      color: var(--color-text-secondary);
+      margin-right: var(--space-2);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ─── Sidebar ─────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar" role="navigation" aria-label="Navigation principale">
+    <div class="sidebar-logo">
+      <div class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/>
+        </svg>
+      </div>
+      <span class="logo-text">Orchestrix</span>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      <a class="nav-item" href="#" aria-label="Tableau de bord">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M3 4a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm7 0a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1V4zM3 11a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3zm7 0a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-3z"/>
+        </svg>
+        Tableau de bord
+      </a>
+      <a class="nav-item" href="#" aria-label="Missions">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
+        </svg>
+        Missions
+      </a>
+      <a class="nav-item" href="#" aria-label="Timeline">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+        </svg>
+        Timeline
+      </a>
+      <a class="nav-item active" href="#" aria-label="Organigramme" aria-current="page">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
+        </svg>
+        Organigramme
+      </a>
+
+      <span class="nav-section-label" aria-hidden="true">Suivi</span>
+
+      <a class="nav-item" href="#" aria-label="Activite">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11 4a1 1 0 10-2 0v4a1 1 0 102 0V7zm-3 1a1 1 0 10-2 0v3a1 1 0 102 0V8zM8 9a1 1 0 00-2 0v2a1 1 0 102 0V9z" clip-rule="evenodd"/>
+        </svg>
+        Activite
+      </a>
+      <a class="nav-item" href="#" aria-label="Notifications">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/>
+        </svg>
+        Notifications
+        <span class="nav-badge" aria-label="3 notifications non lues">3</span>
+      </a>
+
+      <span class="nav-section-label" aria-hidden="true">Gestion</span>
+
+      <a class="nav-item" href="#" aria-label="Agents">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clip-rule="evenodd"/>
+        </svg>
+        Agents
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar" aria-hidden="true">YB</div>
+        <div class="user-info">
+          <div class="user-name">Yves Bernard</div>
+          <div class="user-role">Administrateur</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ─── Main ─────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Topbar -->
+    <header class="topbar" role="banner">
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="sidebar">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/>
+        </svg>
+      </button>
+      <nav class="breadcrumb" aria-label="Fil d'Ariane">
+        <span>Configuration</span>
+        <span class="breadcrumb-sep" aria-hidden="true">/</span>
+        <span class="breadcrumb-current">Organisation</span>
+      </nav>
+      <div class="topbar-actions">
+        <button class="topbar-btn" aria-label="Aide">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+        <button class="topbar-btn" aria-label="Parametres">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <main class="content" role="main">
+
+      <!-- Page Header -->
+      <div class="page-header">
+        <!-- Step Tracker -->
+        <div class="step-track" role="list" aria-label="Etapes de configuration">
+          <div class="step-item" role="listitem">
+            <div class="step-pill current" aria-current="step">1</div>
+            <span class="step-name current">Organisation</span>
+          </div>
+          <div class="step-connector" aria-hidden="true"></div>
+          <div class="step-item" role="listitem">
+            <div class="step-pill pending" aria-label="Etape non commencee">2</div>
+            <span class="step-name pending">Agents</span>
+          </div>
+          <div class="step-connector" aria-hidden="true"></div>
+          <div class="step-item" role="listitem">
+            <div class="step-pill pending" aria-label="Etape non commencee">3</div>
+            <span class="step-name pending">Objectifs</span>
+          </div>
+        </div>
+
+        <h1 class="page-heading">Choisissez votre modele d'organisation</h1>
+        <p class="page-subtitle">
+          Selectionnez la structure qui correspond le mieux a votre equipe.
+          Vous pourrez la modifier a tout moment depuis les parametres.
+        </p>
+      </div>
+
+      <!-- Template Cards -->
+      <div class="templates-grid" role="radiogroup" aria-labelledby="templates-label">
+        <span id="templates-label" class="sr-only">Selectionnez un modele d'organisation</span>
+
+        <!-- Card: Startup -->
+        <article
+          class="template-card"
+          role="radio"
+          aria-checked="false"
+          tabindex="0"
+          data-template="startup"
+          onclick="selectTemplate(this)"
+          onkeydown="handleKeySelect(event, this)"
+          aria-label="Modele Startup : 3 a 5 agents"
+        >
+          <div class="card-head">
+            <div class="card-icon startup" aria-hidden="true">&#x1F331;</div>
+            <div class="card-meta">
+              <div class="card-title">Startup</div>
+              <div class="card-count">3 — 5 agents</div>
+            </div>
+            <div class="selected-check" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6l3 3 5-5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <p class="card-desc">
+            Equipe reduite, iterations rapides. Ideal pour tester et valider rapidement des idees sans surcharge organisationnelle.
+          </p>
+
+          <!-- Org Preview: Startup -->
+          <div class="org-preview" aria-label="Apercu de l'organigramme Startup">
+            <div class="org-row">
+              <span class="org-node root">CEO / Fondateur</span>
+            </div>
+            <div class="org-vline" aria-hidden="true"></div>
+            <div class="org-hline-wrap narrow" aria-hidden="true">
+              <div class="tick"></div>
+              <div class="tick"></div>
+              <div class="tick"></div>
+            </div>
+            <div class="org-row">
+              <span class="org-node leaf">Full-Stack</span>
+              <span class="org-node leaf">UX Design</span>
+              <span class="org-node leaf">QA</span>
+            </div>
+          </div>
+
+          <div class="card-tags" aria-label="Caracteristiques">
+            <span class="tag">Focus MVP</span>
+            <span class="tag">Gouvernance legere</span>
+            <span class="tag">1 projet actif</span>
+          </div>
+
+          <div class="card-footer">
+            <p class="card-bestfor">
+              <strong>Ideal pour :</strong> fondateurs, petites equipes, preuves de concept
+            </p>
+            <button class="btn-choose" tabindex="-1" aria-label="Choisir le modele Startup">Choisir</button>
+          </div>
+        </article>
+
+        <!-- Card: Agence (selected by default) -->
+        <article
+          class="template-card selected"
+          role="radio"
+          aria-checked="true"
+          tabindex="0"
+          data-template="agence"
+          onclick="selectTemplate(this)"
+          onkeydown="handleKeySelect(event, this)"
+          aria-label="Modele Agence : 8 a 12 agents — Recommande"
+        >
+          <span class="recommended-badge" aria-label="Recommande">Recommande</span>
+
+          <div class="card-head">
+            <div class="card-icon agence" aria-hidden="true">&#x1F4BC;</div>
+            <div class="card-meta">
+              <div class="card-title">Agence</div>
+              <div class="card-count">8 — 12 agents</div>
+            </div>
+            <div class="selected-check" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6l3 3 5-5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <p class="card-desc">
+            Multi-projets oriente clients. Structure adaptee pour gerer plusieurs missions en parallele avec des equipes dediees.
+          </p>
+
+          <!-- Org Preview: Agence -->
+          <div class="org-preview" aria-label="Apercu de l'organigramme Agence">
+            <div class="org-row">
+              <span class="org-node root">Directeur</span>
+            </div>
+            <div class="org-vline" aria-hidden="true"></div>
+            <div class="org-hline-wrap narrow" aria-hidden="true">
+              <div class="tick"></div>
+              <div class="tick"></div>
+            </div>
+            <div class="org-row">
+              <span class="org-node mid">Chef Projet A</span>
+              <span class="org-node mid">Chef Projet B</span>
+            </div>
+            <div class="org-vline" aria-hidden="true"></div>
+            <div class="org-hline-wrap wide" aria-hidden="true">
+              <div class="tick"></div>
+              <div class="tick"></div>
+              <div class="tick"></div>
+            </div>
+            <div class="org-row">
+              <span class="org-node leaf">Dev ×4</span>
+              <span class="org-node leaf">Design ×2</span>
+              <span class="org-node leaf">Content</span>
+            </div>
+          </div>
+
+          <div class="card-tags" aria-label="Caracteristiques">
+            <span class="tag">Multi-projets</span>
+            <span class="tag">Reporting client</span>
+            <span class="tag">Budgets projet</span>
+          </div>
+
+          <div class="card-footer">
+            <p class="card-bestfor">
+              <strong>Ideal pour :</strong> agences, cabinets conseil, equipes de services
+            </p>
+            <button class="btn-choose" tabindex="-1" aria-label="Choisir le modele Agence">Choisir</button>
+          </div>
+        </article>
+
+        <!-- Card: Enterprise -->
+        <article
+          class="template-card"
+          role="radio"
+          aria-checked="false"
+          tabindex="0"
+          data-template="enterprise"
+          onclick="selectTemplate(this)"
+          onkeydown="handleKeySelect(event, this)"
+          aria-label="Modele Enterprise : 15 agents et plus"
+        >
+          <div class="card-head">
+            <div class="card-icon enterprise" aria-hidden="true">&#x1F3DB;&#xFE0F;</div>
+            <div class="card-meta">
+              <div class="card-title">Enterprise</div>
+              <div class="card-count">15 — 30+ agents</div>
+            </div>
+            <div class="selected-check" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6l3 3 5-5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <p class="card-desc">
+            Gouvernance complete, pret a scaler. Hierarchies multi-niveaux avec controles d'acces, workflows d'approbation et conformite.
+          </p>
+
+          <!-- Org Preview: Enterprise -->
+          <div class="org-preview" aria-label="Apercu de l'organigramme Enterprise">
+            <div class="org-row">
+              <span class="org-node root">CEO</span>
+            </div>
+            <div class="org-vline" aria-hidden="true"></div>
+            <div class="org-hline-wrap narrow" aria-hidden="true">
+              <div class="tick"></div>
+              <div class="tick"></div>
+            </div>
+            <div class="org-row">
+              <span class="org-node mid">CTO</span>
+              <span class="org-node mid">VP Produit</span>
+            </div>
+            <div class="org-vline" aria-hidden="true"></div>
+            <div class="org-hline-wrap wide" aria-hidden="true">
+              <div class="tick"></div>
+              <div class="tick"></div>
+              <div class="tick"></div>
+            </div>
+            <div class="org-row">
+              <span class="org-node leaf">Dir. ×3</span>
+              <span class="org-node leaf">Mgr ×6</span>
+              <span class="org-node leaf">IC ×10+</span>
+            </div>
+          </div>
+
+          <div class="card-tags" aria-label="Caracteristiques">
+            <span class="tag">RBAC</span>
+            <span class="tag">Multi-niveaux</span>
+            <span class="tag">OKRs</span>
+            <span class="tag">Compliance</span>
+          </div>
+
+          <div class="card-footer">
+            <p class="card-bestfor">
+              <strong>Ideal pour :</strong> grandes organisations, hierarchies complexes
+            </p>
+            <button class="btn-choose" tabindex="-1" aria-label="Choisir le modele Enterprise">Choisir</button>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- Page Actions -->
+      <footer class="page-actions" role="contentinfo" aria-label="Actions de la page">
+        <div class="actions-row">
+          <p class="selection-status" aria-live="polite" id="selectionStatus">
+            Modele selectionne : <span id="selectedName">Agence</span>
+          </p>
+          <button class="btn-primary" id="continueBtn" aria-label="Continuer vers l'etape suivante">
+            Continuer
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+            </svg>
+          </button>
+          <button class="btn-skip" id="skipBtn" aria-label="Passer cette etape et configurer manuellement">
+            Passer cette etape
+          </button>
+        </div>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- Visually hidden utility -->
+  <style>
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border-width: 0;
+    }
+  </style>
+
+  <script>
+    // ─── Template Selection ───────────────────────────
+
+    const templateLabels = {
+      startup: 'Startup',
+      agence: 'Agence',
+      enterprise: 'Enterprise',
+    };
+
+    function selectTemplate(card) {
+      const cards = document.querySelectorAll('.template-card');
+
+      cards.forEach(c => {
+        c.classList.remove('selected');
+        c.setAttribute('aria-checked', 'false');
+        c.querySelector('.btn-choose').textContent = 'Choisir';
+      });
+
+      card.classList.add('selected');
+      card.setAttribute('aria-checked', 'true');
+      card.querySelector('.btn-choose').textContent = 'Selectionne';
+
+      const template = card.dataset.template;
+      const label = templateLabels[template] || template;
+      document.getElementById('selectedName').textContent = label;
+    }
+
+    function handleKeySelect(event, card) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectTemplate(card);
+      }
+
+      // Arrow key navigation
+      const cards = Array.from(document.querySelectorAll('.template-card'));
+      const idx = cards.indexOf(card);
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const next = cards[(idx + 1) % cards.length];
+        next.focus();
+        selectTemplate(next);
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const prev = cards[(idx - 1 + cards.length) % cards.length];
+        prev.focus();
+        selectTemplate(prev);
+      }
+    }
+
+    // ─── Mobile Sidebar Toggle ────────────────────────
+
+    const menuBtn = document.getElementById('mobileMenuBtn');
+    const sidebar = document.getElementById('sidebar');
+
+    menuBtn.addEventListener('click', () => {
+      const isOpen = sidebar.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', isOpen.toString());
+    });
+
+    // Close sidebar when clicking outside on mobile
+    document.addEventListener('click', (e) => {
+      if (
+        sidebar.classList.contains('open') &&
+        !sidebar.contains(e.target) &&
+        !menuBtn.contains(e.target)
+      ) {
+        sidebar.classList.remove('open');
+        menuBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    // ─── Continue Button ──────────────────────────────
+
+    document.getElementById('continueBtn').addEventListener('click', () => {
+      const selected = document.querySelector('.template-card.selected');
+      const template = selected ? selected.dataset.template : null;
+      // Navigation placeholder — wire to router
+      console.log('Continue with template:', template);
+    });
+
+    document.getElementById('skipBtn').addEventListener('click', () => {
+      console.log('Step skipped — manual configuration');
+    });
+  </script>
+
+</body>
+</html>

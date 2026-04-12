@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchestrix - Centre Notifications</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-body); background: var(--color-bg-primary); color: var(--color-text-primary); min-height: 100vh; display: flex; }
+
+    .sidebar { width: var(--sidebar-width); background: var(--color-bg-primary); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; padding: var(--space-4) 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-sticky); }
+    .sidebar-logo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-5); margin-bottom: var(--space-6); }
+    .sidebar-logo-icon { width: 32px; height: 32px; background: var(--color-primary-600); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: white; }
+    .sidebar-logo-text { font-weight: 600; font-size: 16px; letter-spacing: var(--tracking-tight); }
+    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--space-3); }
+    .nav-section-label { font: var(--text-label-sm); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-4) var(--space-3) var(--space-2); }
+    .nav-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--color-text-secondary); font: var(--text-body-md); text-decoration: none; transition: var(--transition-fast); cursor: pointer; }
+    .nav-item:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+    .nav-item.active { background: var(--color-primary-50); color: var(--color-primary-600); font-weight: 500; }
+    .nav-icon { width: 18px; height: 18px; opacity: 0.7; }
+    .nav-item.active .nav-icon { opacity: 1; }
+    .nav-badge { background: var(--color-error); color: white; font: var(--text-label-sm); padding: 1px 6px; border-radius: var(--radius-full); margin-left: auto; }
+    .sidebar-footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-3); }
+    .avatar { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-primary-100); color: var(--color-primary-600); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+
+    .main { flex: 1; margin-left: var(--sidebar-width); display: flex; flex-direction: column; }
+    .topbar { height: var(--topbar-height); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6); background: var(--color-bg-primary); position: sticky; top: 0; z-index: var(--z-sticky); }
+    .topbar-title { font: var(--text-heading-md); letter-spacing: var(--tracking-tight); }
+    .topbar-actions { display: flex; align-items: center; gap: var(--space-3); }
+
+    .tab-bar { display: flex; border-bottom: 1px solid var(--color-border); padding: 0 var(--space-6); gap: var(--space-6); background: var(--color-bg-primary); }
+    .tab { padding: var(--space-3) 0; font: var(--text-body-md); color: var(--color-text-secondary); text-decoration: none; border-bottom: 2px solid transparent; transition: var(--transition-fast); cursor: pointer; }
+    .tab:hover { color: var(--color-text-primary); }
+    .tab.active { color: var(--color-primary-600); border-bottom-color: var(--color-primary-600); font-weight: 500; }
+    .tab-count { font: var(--text-label-sm); color: var(--color-text-tertiary); background: var(--color-bg-tertiary); padding: 1px 6px; border-radius: var(--radius-full); margin-left: var(--space-2); }
+
+    .content { flex: 1; max-width: 800px; margin: 0 auto; width: 100%; padding: var(--space-6); }
+
+    .mark-all { font: var(--text-body-sm); color: var(--color-primary-600); text-decoration: none; cursor: pointer; transition: var(--transition-fast); }
+    .mark-all:hover { text-decoration: underline; }
+
+    .notif-group-label { font: var(--text-label-md); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: var(--tracking-wider); padding: var(--space-4) 0 var(--space-2); }
+
+    .notif-item {
+      display: flex; gap: var(--space-3); padding: var(--space-4);
+      border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+      margin-bottom: var(--space-2); background: var(--color-surface);
+      transition: var(--transition-fast); cursor: pointer;
+    }
+    .notif-item:hover { background: var(--color-bg-secondary); }
+    .notif-item.unread { background: var(--color-primary-50); border-color: var(--color-primary-100); }
+    .notif-item.unread:hover { background: #e0e7ff; }
+
+    .notif-icon-wrap {
+      width: 36px; height: 36px; border-radius: var(--radius-full);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .notif-icon-wrap.success { background: var(--color-success-bg); color: var(--color-success); }
+    .notif-icon-wrap.info { background: var(--color-info-bg); color: var(--color-info); }
+    .notif-icon-wrap.warning { background: var(--color-warning-bg); color: var(--color-warning); }
+    .notif-icon-wrap.error { background: var(--color-error-bg); color: var(--color-error); }
+
+    .notif-content { flex: 1; min-width: 0; }
+    .notif-title { font: var(--text-body-md); font-weight: 500; margin-bottom: 2px; }
+    .notif-desc { font: var(--text-body-sm); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .notif-time { font: var(--text-body-sm); color: var(--color-text-tertiary); white-space: nowrap; flex-shrink: 0; }
+
+    .unread-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--color-primary-500); flex-shrink: 0; margin-top: 6px; }
+
+    .empty-state { text-align: center; padding: var(--space-16) var(--space-6); color: var(--color-text-tertiary); }
+    .empty-state-icon { font-size: 48px; margin-bottom: var(--space-4); opacity: 0.3; }
+    .empty-state-text { font: var(--text-body-lg); }
+
+    @media (max-width: 900px) { .sidebar { display: none; } .main { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">O</div><span class="sidebar-logo-text">Orchestrix</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <a class="nav-item" href="02-dashboard.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="10" y="2" width="6" height="6" rx="1"/><rect x="2" y="10" width="6" height="6" rx="1"/><rect x="10" y="10" width="6" height="6" rx="1"/></svg>Dashboard</a>
+      <a class="nav-item" href="03-kanban.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="7" y="2" width="4" height="10" rx="1"/><rect x="12" y="2" width="4" height="12" rx="1"/></svg>Missions</a>
+      <a class="nav-item" href="04-gantt.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="4" x2="12" y2="4"/><line x1="5" y1="8" x2="16" y2="8"/><line x1="3" y1="12" x2="10" y2="12"/></svg>Timeline</a>
+      <a class="nav-item" href="05-orgchart.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="3" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="14" cy="11" r="2"/><line x1="9" y1="5" x2="4" y2="9"/><line x1="9" y1="5" x2="14" y2="9"/></svg>Organigramme</a>
+      <a class="nav-item" href="06-heatmap.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="3" height="3" rx="0.5"/><rect x="7" y="2" width="3" height="3" rx="0.5"/><rect x="12" y="2" width="3" height="3" rx="0.5"/><rect x="2" y="7" width="3" height="3" rx="0.5"/><rect x="7" y="7" width="3" height="3" rx="0.5"/><rect x="12" y="7" width="3" height="3" rx="0.5"/></svg>Activite</a>
+      <a class="nav-item active" href="08-notifications.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2a4 4 0 0 1 4 4v3l2 2H3l2-2V6a4 4 0 0 1 4-4z"/><path d="M7.5 15a1.5 1.5 0 0 0 3 0"/></svg>Notifications<span class="nav-badge">5</span></a>
+      <a class="nav-item" href="09-agent-profile.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="6" r="3"/><path d="M3 16c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>Agents</a>
+    </nav>
+    <div class="sidebar-footer"><div class="avatar">YB</div><div style="font: var(--text-body-sm);"><div style="font-weight:500;">Yves B.</div><div style="color: var(--color-text-tertiary); font-size:11px;">Administrateur</div></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 class="topbar-title">Notifications</h1>
+      <div class="topbar-actions">
+        <a class="mark-all">Tout marquer comme lu</a>
+      </div>
+    </header>
+
+    <div class="tab-bar">
+      <a class="tab active">Toutes<span class="tab-count">12</span></a>
+      <a class="tab">Non lues<span class="tab-count">5</span></a>
+      <a class="tab">Mentions</a>
+      <a class="tab">Systeme</a>
+    </div>
+
+    <div class="content">
+      <div class="notif-group-label">Aujourd'hui</div>
+
+      <div class="notif-item unread">
+        <div class="unread-dot"></div>
+        <div class="notif-icon-wrap success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 8 6 11 13 4"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Mission "API Agents" terminee</div>
+          <div class="notif-desc">Lead Dev a marque la mission comme terminee avec tous les tests valides.</div>
+        </div>
+        <div class="notif-time">il y a 5 min</div>
+      </div>
+
+      <div class="notif-item unread">
+        <div class="unread-dot"></div>
+        <div class="notif-icon-wrap info">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><line x1="8" y1="5" x2="8" y2="8"/><circle cx="8" cy="11" r="0.5" fill="currentColor"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">@YB mentionne dans "Board Kanban"</div>
+          <div class="notif-desc">MR: "@YB peux-tu revoir le composant de drag-and-drop? J'ai un souci avec le re-ordering."</div>
+        </div>
+        <div class="notif-time">il y a 23 min</div>
+      </div>
+
+      <div class="notif-item unread">
+        <div class="unread-dot"></div>
+        <div class="notif-icon-wrap warning">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2 L14 13 L2 13 Z"/><line x1="8" y1="6" x2="8" y2="9"/><circle cx="8" cy="11" r="0.5" fill="currentColor"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Mission "Organigramme" bloquee</div>
+          <div class="notif-desc">En attente de la librairie de rendu SVG — dependance non resolue.</div>
+        </div>
+        <div class="notif-time">il y a 1 h</div>
+      </div>
+
+      <div class="notif-item unread">
+        <div class="unread-dot"></div>
+        <div class="notif-icon-wrap info">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><line x1="8" y1="5" x2="8" y2="8"/><circle cx="8" cy="11" r="0.5" fill="currentColor"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Nouvel agent ajoute: "QA Agent"</div>
+          <div class="notif-desc">JP a rejoint l'equipe et a ete assigne au projet Orchestrix.</div>
+        </div>
+        <div class="notif-time">il y a 2 h</div>
+      </div>
+
+      <div class="notif-item unread">
+        <div class="unread-dot"></div>
+        <div class="notif-icon-wrap error">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><line x1="5.5" y1="5.5" x2="10.5" y2="10.5"/><line x1="10.5" y1="5.5" x2="5.5" y2="10.5"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Echec deploiement staging</div>
+          <div class="notif-desc">Pipeline CI echoue: erreur de build sur le module notifications — voir les logs.</div>
+        </div>
+        <div class="notif-time">il y a 3 h</div>
+      </div>
+
+      <div class="notif-group-label">Hier</div>
+
+      <div class="notif-item">
+        <div style="width: 8px; flex-shrink: 0;"></div>
+        <div class="notif-icon-wrap success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 8 6 11 13 4"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Design System valide</div>
+          <div class="notif-desc">Les tokens et composants ont ete approuves par l'equipe design.</div>
+        </div>
+        <div class="notif-time">hier, 16:42</div>
+      </div>
+
+      <div class="notif-item">
+        <div style="width: 8px; flex-shrink: 0;"></div>
+        <div class="notif-icon-wrap info">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><line x1="8" y1="5" x2="8" y2="8"/><circle cx="8" cy="11" r="0.5" fill="currentColor"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Sprint planning mis a jour</div>
+          <div class="notif-desc">3 nouvelles missions ajoutees au sprint en cours.</div>
+        </div>
+        <div class="notif-time">hier, 10:15</div>
+      </div>
+
+      <div class="notif-group-label">Cette semaine</div>
+
+      <div class="notif-item">
+        <div style="width: 8px; flex-shrink: 0;"></div>
+        <div class="notif-icon-wrap success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 8 6 11 13 4"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Mission "Configuration infra" terminee</div>
+          <div class="notif-desc">Infrastructure cloud provisionee et configuree avec succes.</div>
+        </div>
+        <div class="notif-time">lun. 9 avr.</div>
+      </div>
+
+      <div class="notif-item">
+        <div style="width: 8px; flex-shrink: 0;"></div>
+        <div class="notif-icon-wrap info">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><line x1="8" y1="5" x2="8" y2="8"/><circle cx="8" cy="11" r="0.5" fill="currentColor"/></svg>
+        </div>
+        <div class="notif-content">
+          <div class="notif-title">Rapport hebdomadaire disponible</div>
+          <div class="notif-desc">Synthese de la semaine: 87% de completion, 3 missions terminees, 1 bloquee.</div>
+        </div>
+        <div class="notif-time">dim. 8 avr.</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
