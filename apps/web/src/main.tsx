@@ -6,6 +6,9 @@ import { AppLayout } from "./layouts/app-layout.js";
 import { CreateOrganisationPage } from "./pages/organisations/create.js";
 import { OrgChartPage } from "./pages/organisations/orgchart.js";
 import { AgentDetailPage } from "./pages/agents/agent-detail.js";
+import { MissionsListPage } from "./pages/missions/missions-list.js";
+import { MissionBoardPage } from "./pages/missions/board.js";
+import { MissionTimelinePage } from "./pages/missions/timeline.js";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
@@ -24,6 +27,9 @@ createRoot(root).render(
             element={<OrgChartPage />}
           />
           <Route path="/agents/:id" element={<AgentDetailPage />} />
+          <Route path="/missions/list" element={<MissionsListPage />} />
+          <Route path="/missions/board" element={<MissionBoardPage />} />
+          <Route path="/missions/timeline" element={<MissionTimelinePage />} />
           <Route
             path="*"
             element={

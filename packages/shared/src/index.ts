@@ -16,3 +16,21 @@ export type {
   AgentDetail,
   MissionHistoryEntry,
 } from "./types/agent.js";
+
+export {
+  MISSION_STATUS_ORDER,
+  MISSION_STATUS_LABELS,
+  MISSION_PRIORITY_LABELS,
+  type MissionStatus,
+  type MissionPriority,
+  type MissionListItem,
+  type MissionListResponse,
+  type MissionFilters,
+  type MissionSortField,
+  type DependencyType,
+  type MissionDependency,
+  type GanttMission,
+  type GanttZoomLevel,
+  type GanttGroupBy,
+  type BoardSwimlane,
+} from "./types/mission.js";
