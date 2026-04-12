@@ -1,0 +1,140 @@
+import { useState, useCallback } from "react";
+import { motion } from "framer-motion";
+
+interface OrganisationFormProps {
+  templateId: string;
+  onSubmit: (data: OrganisationFormData) => void;
+  submitting: boolean;
+}
+
+export interface OrganisationFormData {
+  name: string;
+  slug: string;
+  template: string;
+}
+
+function toSlug(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function OrganisationForm({
+  templateId,
+  onSubmit,
+  submitting,
+}: OrganisationFormProps) {
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+
+  const handleNameChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const newName = e.target.value;
+      setName(newName);
+      if (!slugManuallyEdited) {
+        setSlug(toSlug(newName));
+      }
+    },
+    [slugManuallyEdited],
+  );
+
+  const handleSlugChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setSlugManuallyEdited(true);
+      setSlug(toSlug(e.target.value));
+    },
+    [],
+  );
+
+  const handleSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!name.trim() || !slug.trim()) return;
+      onSubmit({ name: name.trim(), slug: slug.trim(), template: templateId });
+    },
+    [name, slug, templateId, onSubmit],
+  );
+
+  const isValid = name.trim().length > 0 && slug.trim().length > 0;
+
+  return (
+    <motion.form
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-5"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: 0.1 }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="org-name"
+          className="text-sm font-medium text-[var(--color-text-primary)]"
+        >
+          Nom de l&apos;organisation
+        </label>
+        <input
+          id="org-name"
+          type="text"
+          value={name}
+          onChange={handleNameChange}
+          placeholder="Mon Organisation"
+          required
+          minLength={1}
+          maxLength={255}
+          className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)]"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="org-slug"
+          className="text-sm font-medium text-[var(--color-text-primary)]"
+        >
+          Identifiant (slug)
+        </label>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-[var(--color-text-tertiary)] shrink-0">
+            orchestrix.app/
+          </span>
+          <input
+            id="org-slug"
+            type="text"
+            value={slug}
+            onChange={handleSlugChange}
+            placeholder="mon-organisation"
+            required
+            minLength={1}
+            maxLength={63}
+            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+            className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)]"
+          />
+        </div>
+      </div>
+
+      <motion.button
+        type="submit"
+        disabled={!isValid || submitting}
+        className="inline-flex items-center justify-center gap-2 rounded-lg font-medium h-11 px-6 text-sm bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:pointer-events-none transition-colors mt-2"
+        whileHover={isValid && !submitting ? { scale: 1.02 } : {}}
+        whileTap={isValid && !submitting ? { scale: 0.98 } : {}}
+      >
+        {submitting ? (
+          <>
+            <motion.span
+              className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full"
+              animate={{ rotate: 360 }}
+              transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
+            />
+            Creation en cours...
+          </>
+        ) : (
+          "Creer l'organisation"
+        )}
+      </motion.button>
+    </motion.form>
+  );
+}
