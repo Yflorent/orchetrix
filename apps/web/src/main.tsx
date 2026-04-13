@@ -9,6 +9,9 @@ import { AgentDetailPage } from "./pages/agents/agent-detail.js";
 import { MissionsListPage } from "./pages/missions/missions-list.js";
 import { MissionBoardPage } from "./pages/missions/board.js";
 import { MissionTimelinePage } from "./pages/missions/timeline.js";
+import { MissionDetailPage } from "./pages/missions/mission-detail.js";
+import { DashboardPage } from "./pages/dashboard/dashboard.js";
+import { ActivityHeatmapPage } from "./pages/activity/activity-heatmap-page.js";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
@@ -18,6 +21,7 @@ createRoot(root).render(
     <BrowserRouter>
       <Routes>
         <Route element={<AppLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route
             path="/organisations/new"
             element={<CreateOrganisationPage />}
@@ -30,6 +34,8 @@ createRoot(root).render(
           <Route path="/missions/list" element={<MissionsListPage />} />
           <Route path="/missions/board" element={<MissionBoardPage />} />
           <Route path="/missions/timeline" element={<MissionTimelinePage />} />
+          <Route path="/missions/:id" element={<MissionDetailPage />} />
+          <Route path="/activity/heatmap" element={<ActivityHeatmapPage />} />
           <Route
             path="*"
             element={
