@@ -17,6 +17,20 @@ export type {
   MissionHistoryEntry,
 } from "./types/agent.js";
 
+export type {
+  AdapterType,
+  PulseTrigger,
+  MissionContext,
+  PulseContext,
+  PulseResult,
+  AdapterConfig,
+  ClaudeAdapterConfig,
+  CodexAdapterConfig,
+  GeminiAdapterConfig,
+  HttpAdapterConfig,
+  AdapterHealthStatus,
+} from "./types/adapter.js";
+
 export {
   MISSION_STATUS_ORDER,
   MISSION_STATUS_LABELS,
