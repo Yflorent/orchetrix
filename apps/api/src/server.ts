@@ -5,7 +5,7 @@ import pinoHttp from "pino-http";
 import { getEnv } from "./config/index.js";
 import { requestId } from "./utils/request-id.js";
 import { logger } from "./utils/logger.js";
-import { createRateLimiter, errorHandler } from "./middleware/index.js";
+import { createRateLimiter, errorHandler, auditTrail } from "./middleware/index.js";
 import routes from "./routes/index.js";
 
 export function createApp() {
@@ -37,6 +37,7 @@ export function createApp() {
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true }));
 
+  app.use(auditTrail);
   app.use(routes);
 
   app.use(errorHandler);
