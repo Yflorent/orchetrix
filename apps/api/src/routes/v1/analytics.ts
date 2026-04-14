@@ -8,6 +8,9 @@ import {
   getThroughput,
   getAvgTime,
   getCostAnalytics,
+  getAgentActivity,
+  getMissionFlow,
+  getPulseStats,
 } from "../../services/analytics.js";
 
 const router = Router();
@@ -36,6 +39,17 @@ const avgTimeQuery = dateRangeQuery.extend({
 
 const costQuery = dateRangeQuery.extend({
   groupBy: z.enum(["goal", "project", "agent"]).default("project"),
+});
+
+const pulseStatsQuery = dateRangeQuery.extend({
+  period: z.enum(["day", "week", "month"]).default("day"),
+});
+
+const missionFlowQuery = z.object({
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  projectId: z.string().uuid().optional(),
+  goalId: z.string().uuid().optional(),
 });
 
 router.use(authenticate);
@@ -113,6 +127,62 @@ router.get(
     const result = await getCostAnalytics(
       orgId,
       { startDate, endDate, agentId, projectId, goalId, groupBy },
+      { page, limit },
+    );
+
+    res.json(result);
+  },
+);
+
+// GET /organisations/:orgId/analytics/agent-activity
+router.get(
+  "/organisations/:orgId/analytics/agent-activity",
+  validate({ params: orgScopedParams, query: dateRangeQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { startDate, endDate, agentId, projectId, goalId, page, limit } =
+      dateRangeQuery.parse(req.query);
+
+    const result = await getAgentActivity(
+      orgId,
+      { startDate, endDate, agentId, projectId, goalId },
+      { page, limit },
+    );
+
+    res.json(result);
+  },
+);
+
+// GET /organisations/:orgId/analytics/mission-flow
+router.get(
+  "/organisations/:orgId/analytics/mission-flow",
+  validate({ params: orgScopedParams, query: missionFlowQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { startDate, endDate, projectId, goalId } =
+      missionFlowQuery.parse(req.query);
+
+    const result = await getMissionFlow(orgId, { startDate, endDate, projectId, goalId });
+
+    res.json(result);
+  },
+);
+
+// GET /organisations/:orgId/analytics/pulse-stats
+router.get(
+  "/organisations/:orgId/analytics/pulse-stats",
+  validate({ params: orgScopedParams, query: pulseStatsQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { startDate, endDate, agentId, projectId, goalId, period, page, limit } =
+      pulseStatsQuery.parse(req.query);
+
+    const result = await getPulseStats(
+      orgId,
+      { startDate, endDate, agentId, projectId, goalId, period },
       { page, limit },
     );
 

@@ -4,6 +4,8 @@ import {
   missions,
   pulses,
   agentCosts,
+  agents,
+  pulseMetrics,
 } from "@orchestrix/db";
 
 interface DateRangeFilter {
@@ -349,6 +351,246 @@ export async function getCostAnalytics(
       totalCostCents: totals?.totalCostCents ?? 0,
       totalTokensIn: totals?.totalTokensIn ?? 0,
       totalTokensOut: totals?.totalTokensOut ?? 0,
+      totalPulses: totals?.totalPulses ?? 0,
+    },
+    pagination: {
+      page: pagination.page,
+      limit: pagination.limit,
+    },
+  };
+}
+
+export async function getAgentActivity(
+  orgId: string,
+  filters: DateRangeFilter,
+  pagination: PaginationOpts,
+) {
+  const db = getDatabase();
+
+  const conditions = [
+    eq(pulses.organisationId, orgId),
+    ...buildDateConditions(pulses, filters),
+  ];
+
+  if (filters.agentId) {
+    conditions.push(eq(pulses.agentId, filters.agentId));
+  }
+
+  const where = and(...conditions);
+
+  const heatmapData = await db
+    .select({
+      agentId: pulses.agentId,
+      agentName: agents.name,
+      date: sql<string>`to_char(${pulses.createdAt}::date, 'YYYY-MM-DD')`.as("date"),
+      hour: sql<number>`extract(hour from ${pulses.createdAt})::int`.as("hour"),
+      pulseCount: count().as("pulse_count"),
+      avgDurationMs: sql<number>`round(avg(${pulses.durationMs})::numeric, 0)`,
+    })
+    .from(pulses)
+    .innerJoin(agents, eq(pulses.agentId, agents.id))
+    .where(where)
+    .groupBy(pulses.agentId, agents.name, sql`${pulses.createdAt}::date`, sql`extract(hour from ${pulses.createdAt})`)
+    .orderBy(sql`${pulses.createdAt}::date desc`, sql`extract(hour from ${pulses.createdAt})`)
+    .limit(pagination.limit)
+    .offset((pagination.page - 1) * pagination.limit);
+
+  const agentSummaries = await db
+    .select({
+      agentId: pulses.agentId,
+      agentName: agents.name,
+      totalPulses: count(),
+      activeDays: sql<number>`count(distinct ${pulses.createdAt}::date)`,
+      avgDailyPulses: sql<number>`round(count(*)::numeric / nullif(count(distinct ${pulses.createdAt}::date), 0), 1)`,
+    })
+    .from(pulses)
+    .innerJoin(agents, eq(pulses.agentId, agents.id))
+    .where(where)
+    .groupBy(pulses.agentId, agents.name)
+    .orderBy(sql`count(*) desc`);
+
+  return {
+    data: heatmapData.map((r) => ({
+      agentId: r.agentId,
+      agentName: r.agentName,
+      date: r.date,
+      hour: r.hour,
+      pulseCount: r.pulseCount,
+      avgDurationMs: r.avgDurationMs,
+    })),
+    agents: agentSummaries.map((a) => ({
+      agentId: a.agentId,
+      agentName: a.agentName,
+      totalPulses: a.totalPulses,
+      activeDays: a.activeDays,
+      avgDailyPulses: a.avgDailyPulses,
+    })),
+    pagination: {
+      page: pagination.page,
+      limit: pagination.limit,
+    },
+  };
+}
+
+export async function getMissionFlow(
+  orgId: string,
+  filters: DateRangeFilter,
+) {
+  const db = getDatabase();
+
+  const conditions = [
+    eq(missions.organisationId, orgId),
+    ...buildDateConditions(missions, filters),
+  ];
+
+  if (filters.projectId) {
+    conditions.push(eq(missions.projectId, filters.projectId));
+  }
+  if (filters.goalId) {
+    conditions.push(eq(missions.objectifId, filters.goalId));
+  }
+
+  const creator = db
+    .select({
+      id: agents.id,
+      name: agents.name,
+      role: agents.role,
+    })
+    .from(agents)
+    .as("creator");
+
+  const assignee = db
+    .select({
+      id: agents.id,
+      name: agents.name,
+      role: agents.role,
+    })
+    .from(agents)
+    .as("assignee");
+
+  const flowData = await db
+    .select({
+      creatorId: missions.createdByAgentId,
+      creatorName: sql<string>`creator.name`,
+      creatorRole: sql<string>`creator.role`,
+      assigneeId: missions.assigneeAgentId,
+      assigneeName: sql<string>`assignee.name`,
+      assigneeRole: sql<string>`assignee.role`,
+      missionCount: count(),
+      doneCount: sql<number>`count(*) filter (where ${missions.status} = 'done')`,
+      blockedCount: sql<number>`count(*) filter (where ${missions.status} = 'blocked')`,
+    })
+    .from(missions)
+    .leftJoin(creator, eq(missions.createdByAgentId, sql`creator.id`))
+    .leftJoin(assignee, eq(missions.assigneeAgentId, sql`assignee.id`))
+    .where(and(...conditions, sql`${missions.createdByAgentId} is not null`, sql`${missions.assigneeAgentId} is not null`))
+    .groupBy(
+      missions.createdByAgentId,
+      sql`creator.name`,
+      sql`creator.role`,
+      missions.assigneeAgentId,
+      sql`assignee.name`,
+      sql`assignee.role`,
+    )
+    .orderBy(sql`count(*) desc`);
+
+  const nodeSet = new Map<string, { id: string; name: string; role: string }>();
+  const edges = [];
+
+  for (const row of flowData) {
+    if (row.creatorId && row.creatorName) {
+      nodeSet.set(row.creatorId, { id: row.creatorId, name: row.creatorName, role: row.creatorRole });
+    }
+    if (row.assigneeId && row.assigneeName) {
+      nodeSet.set(row.assigneeId, { id: row.assigneeId, name: row.assigneeName, role: row.assigneeRole });
+    }
+    edges.push({
+      source: row.creatorId,
+      target: row.assigneeId,
+      missionCount: row.missionCount,
+      doneCount: row.doneCount,
+      blockedCount: row.blockedCount,
+    });
+  }
+
+  return {
+    nodes: Array.from(nodeSet.values()),
+    edges,
+  };
+}
+
+export async function getPulseStats(
+  orgId: string,
+  filters: DateRangeFilter & { period?: "day" | "week" | "month" },
+  pagination: PaginationOpts,
+) {
+  const db = getDatabase();
+  const period = filters.period ?? "day";
+  const truncExpr = sql`date_trunc(${period}, ${pulses.createdAt})`;
+  const dateFormat =
+    period === "day"
+      ? "YYYY-MM-DD"
+      : period === "week"
+        ? "IYYY-IW"
+        : "YYYY-MM";
+
+  const conditions = [
+    eq(pulses.organisationId, orgId),
+    ...buildDateConditions(pulses, filters),
+  ];
+
+  if (filters.agentId) {
+    conditions.push(eq(pulses.agentId, filters.agentId));
+  }
+
+  const where = and(...conditions);
+
+  const periodData = await db
+    .select({
+      period: sql<string>`to_char(${truncExpr}, ${dateFormat})`.as("period"),
+      totalPulses: count().as("total_pulses"),
+      completedPulses: sql<number>`count(*) filter (where ${pulses.status} = 'completed')`,
+      failedPulses: sql<number>`count(*) filter (where ${pulses.status} = 'failed')`,
+      avgDurationMs: sql<number>`round(avg(${pulses.durationMs})::numeric, 0)`,
+      maxDurationMs: sql<number>`max(${pulses.durationMs})`,
+      minDurationMs: sql<number>`min(${pulses.durationMs})`,
+    })
+    .from(pulses)
+    .where(where)
+    .groupBy(truncExpr)
+    .orderBy(sql`${truncExpr} desc`)
+    .limit(pagination.limit)
+    .offset((pagination.page - 1) * pagination.limit);
+
+  const tokenStats = await db
+    .select({
+      totalTokensIn: sum(pulseMetrics.tokensIn).mapWith(Number),
+      totalTokensOut: sum(pulseMetrics.tokensOut).mapWith(Number),
+      avgLatencyMs: sql<number>`round(avg(${pulseMetrics.latencyMs})::numeric, 0)`,
+      totalCost: sum(pulseMetrics.cost).mapWith(Number),
+      totalPulses: count(),
+    })
+    .from(pulseMetrics)
+    .innerJoin(pulses, eq(pulseMetrics.pulseId, pulses.id))
+    .where(where);
+
+  const [totals] = tokenStats;
+
+  return {
+    data: periodData.map((r) => ({
+      period: r.period,
+      totalPulses: r.totalPulses,
+      completedPulses: r.completedPulses,
+      failedPulses: r.failedPulses,
+      avgDurationMs: r.avgDurationMs,
+      maxDurationMs: r.maxDurationMs,
+      minDurationMs: r.minDurationMs,
+    })),
+    summary: {
+      totalTokensIn: totals?.totalTokensIn ?? 0,
+      totalTokensOut: totals?.totalTokensOut ?? 0,
+      avgLatencyMs: totals?.avgLatencyMs ?? 0,
+      totalCost: totals?.totalCost ?? 0,
       totalPulses: totals?.totalPulses ?? 0,
     },
     pagination: {
