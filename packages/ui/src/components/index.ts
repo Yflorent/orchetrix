@@ -86,6 +86,23 @@ export {
   type CriticalPathResult,
 } from "./gantt-timeline/index.js";
 export {
+  MissionDependencyGraph,
+  MissionNode,
+  DependencyEdge,
+  layoutMissions,
+  getConnectedPath,
+  getPathEdges,
+  computeCriticalEdges,
+  STATUS_COLORS as GRAPH_STATUS_COLORS,
+  STATUS_LABELS as GRAPH_STATUS_LABELS,
+  PRIORITY_INDICATORS,
+  DEPENDENCY_TYPE_LABELS,
+  type GraphMission,
+  type MissionNodeData,
+  type DependencyEdgeData,
+  type MissionDependencyGraphProps,
+} from "./mission-dependency-graph/index.js";
+export {
   ActivityHeatmap,
   HeatmapToolbar,
   HeatmapLegend,

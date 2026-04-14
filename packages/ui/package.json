@@ -26,6 +26,10 @@
     "./gantt-timeline": {
       "types": "./dist/components/gantt-timeline/index.d.ts",
       "import": "./dist/components/gantt-timeline/index.js"
+    },
+    "./mission-dependency-graph": {
+      "types": "./dist/components/mission-dependency-graph/index.d.ts",
+      "import": "./dist/components/mission-dependency-graph/index.js"
     }
   },
   "scripts": {

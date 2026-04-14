@@ -12,6 +12,8 @@ import { MissionTimelinePage } from "./pages/missions/timeline.js";
 import { MissionDetailPage } from "./pages/missions/mission-detail.js";
 import { DashboardPage } from "./pages/dashboard/dashboard.js";
 import { ActivityHeatmapPage } from "./pages/activity/activity-heatmap-page.js";
+import { DependencyGraphPage } from "./pages/missions/dependency-graph.js";
+import { WorkflowPage } from "./pages/workflow/workflow.js";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
@@ -34,7 +36,9 @@ createRoot(root).render(
           <Route path="/missions/list" element={<MissionsListPage />} />
           <Route path="/missions/board" element={<MissionBoardPage />} />
           <Route path="/missions/timeline" element={<MissionTimelinePage />} />
+          <Route path="/missions/dependency-graph" element={<DependencyGraphPage />} />
           <Route path="/missions/:id" element={<MissionDetailPage />} />
+          <Route path="/workflow" element={<WorkflowPage />} />
           <Route path="/activity/heatmap" element={<ActivityHeatmapPage />} />
           <Route
             path="*"
