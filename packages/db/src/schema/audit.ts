@@ -1,5 +1,5 @@
 import { pgTable, uuid, varchar, timestamp, text, jsonb, index, pgEnum } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
+
 
 export const actorTypeEnum = pgEnum('actor_type', ['agent', 'user', 'system']);
 

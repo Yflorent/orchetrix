@@ -8,3 +8,5 @@ export * from './capacites';
 export * from './notifications';
 export * from './governance';
 export * from './audit';
+export * from './metrics';
+export * from './alerts';

@@ -29,6 +29,13 @@
       "when": 1776364800000,
       "tag": "0003_audit_trail_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1776451200000,
+      "tag": "0004_metrics_engine",
+      "breakpoints": true
     }
   ]
 }
