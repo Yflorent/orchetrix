@@ -5,6 +5,7 @@ import {
   timestamp,
   text,
   boolean,
+  integer,
   jsonb,
   uniqueIndex,
   index,
@@ -52,6 +53,75 @@ export const notificationEvents = pgTable('notification_events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('idx_notif_events_org_type').on(table.organisationId, table.eventType, table.createdAt),
+]);
+
+export const emailDeliveries = pgTable('email_deliveries', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  organisationId: uuid('organisation_id').notNull().references(() => organisations.id, { onDelete: 'cascade' }),
+  notificationId: uuid('notification_id').references(() => notifications.id, { onDelete: 'set null' }),
+  recipientUserId: uuid('recipient_user_id').references(() => users.id, { onDelete: 'set null' }),
+  recipientEmail: varchar('recipient_email', { length: 320 }).notNull(),
+  subject: varchar('subject', { length: 998 }).notNull(),
+  templateKey: varchar('template_key', { length: 100 }).notNull(),
+  provider: varchar('provider', { length: 20 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('queued'),
+  providerMessageId: varchar('provider_message_id', { length: 255 }),
+  errorMessage: text('error_message'),
+  attempts: integer('attempts').notNull().default(0),
+  digestBucket: varchar('digest_bucket', { length: 50 }),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  openedAt: timestamp('opened_at', { withTimezone: true }),
+  clickedAt: timestamp('clicked_at', { withTimezone: true }),
+  bouncedAt: timestamp('bounced_at', { withTimezone: true }),
+  complainedAt: timestamp('complained_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('idx_email_deliveries_org_status').on(table.organisationId, table.status, table.createdAt),
+  index('idx_email_deliveries_notif').on(table.notificationId),
+  index('idx_email_deliveries_user').on(table.recipientUserId, table.createdAt),
+  index('idx_email_deliveries_provider_msg').on(table.provider, table.providerMessageId),
+]);
+
+export const emailUnsubscribes = pgTable('email_unsubscribes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  organisationId: uuid('organisation_id').references(() => organisations.id, { onDelete: 'cascade' }),
+  scope: varchar('scope', { length: 20 }).notNull().default('all'),
+  eventType: varchar('event_type', { length: 100 }),
+  reason: varchar('reason', { length: 100 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('uq_email_unsub').on(table.userId, table.organisationId, table.scope, table.eventType),
+  index('idx_email_unsub_user').on(table.userId),
+]);
+
+export const emailDigestPreferences = pgTable('email_digest_preferences', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  organisationId: uuid('organisation_id').notNull().references(() => organisations.id, { onDelete: 'cascade' }),
+  cadence: varchar('cadence', { length: 20 }).notNull().default('instant'),
+  hourOfDayUtc: varchar('hour_of_day_utc', { length: 5 }).notNull().default('08:00'),
+  dayOfWeek: varchar('day_of_week', { length: 10 }).notNull().default('monday'),
+  lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('uq_email_digest_prefs').on(table.userId, table.organisationId),
+]);
+
+export const emailBounces = pgTable('email_bounces', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  organisationId: uuid('organisation_id').references(() => organisations.id, { onDelete: 'cascade' }),
+  email: varchar('email', { length: 320 }).notNull(),
+  bounceType: varchar('bounce_type', { length: 30 }).notNull(),
+  reason: text('reason'),
+  provider: varchar('provider', { length: 20 }).notNull(),
+  rawEvent: jsonb('raw_event').default({}),
+  occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('idx_email_bounces_email').on(table.email, table.occurredAt),
 ]);
 
 export const notificationRoutingRules = pgTable('notification_routing_rules', {
