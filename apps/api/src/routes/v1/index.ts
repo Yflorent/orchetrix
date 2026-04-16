@@ -8,6 +8,10 @@ import budgetsRouter from "./budgets.js";
 import auditLogsRouter from "./audit-logs.js";
 import analyticsRouter from "./analytics.js";
 import metricsRouter from "./metrics.js";
+import alertsRouter from "./alerts.js";
+import notificationsRouter from "./notifications.js";
+import reportsRouter from "./reports.js";
+import workflowRouter from "./workflow.js";
 
 const router = Router();
 
@@ -20,5 +24,9 @@ router.use(budgetsRouter);
 router.use(auditLogsRouter);
 router.use(analyticsRouter);
 router.use(metricsRouter);
+router.use(alertsRouter);
+router.use(notificationsRouter);
+router.use(reportsRouter);
+router.use(workflowRouter);
 
 export default router;
