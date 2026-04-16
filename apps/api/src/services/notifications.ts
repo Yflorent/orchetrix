@@ -16,6 +16,12 @@ import {
   emitUnreadCountToUser,
   type NotificationPayload,
 } from "../realtime/socket-server.js";
+import { queueNotificationEmail } from "../email/service.js";
+import { logger } from "../utils/logger.js";
+import {
+  dispatchToProvider,
+  type IntegrationProvider,
+} from "./integrations.js";
 
 type NotificationRow = typeof notifications.$inferSelect;
 
@@ -58,10 +64,35 @@ async function broadcastNew(row: NotificationRow): Promise<void> {
   } else if (!payload.recipientAgentId) {
     emitToOrganisation(payload.organisationId, payload);
   }
+
+  const channels = Array.isArray(row.channelsSent) ? (row.channelsSent as string[]) : [];
+  if (channels.includes("email") && row.recipientUserId) {
+    queueNotificationEmail({ notification: row }).catch((err) =>
+      logger.error({ err, notificationId: row.id }, "[email] queue failed"),
+    );
+  }
+  for (const provider of ["slack", "discord"] as IntegrationProvider[]) {
+    if (!channels.includes(provider)) continue;
+    const data = (row.data ?? {}) as Record<string, unknown>;
+    dispatchToProvider(
+      row.organisationId,
+      provider,
+      {
+        title: row.title,
+        body: row.body,
+        eventType: row.type,
+        severity: typeof data["severity"] === "string" ? (data["severity"] as string) : undefined,
+        data,
+      },
+      row.id,
+    ).catch((err) =>
+      logger.error({ err, provider, notificationId: row.id }, "[integrations] dispatch failed"),
+    );
+  }
 }
 
-export type Channel = "in_app" | "email" | "slack" | "webhook";
-export const CHANNELS: Channel[] = ["in_app", "email", "slack", "webhook"];
+export type Channel = "in_app" | "email" | "slack" | "discord" | "webhook";
+export const CHANNELS: Channel[] = ["in_app", "email", "slack", "discord", "webhook"];
 
 // ── Events ─────────────────────────────────────────────────
 

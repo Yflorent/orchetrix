@@ -50,6 +50,34 @@
       "when": 1776624000000,
       "tag": "0006_notifications_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1776710400000,
+      "tag": "0007_mission_collab",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1776796800000,
+      "tag": "0008_comments_collab",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1776883200000,
+      "tag": "0009_email_channel",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1776969600000,
+      "tag": "0010_slack_discord_integrations",
+      "breakpoints": true
     }
   ]
 }

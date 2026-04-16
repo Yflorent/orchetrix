@@ -10,3 +10,5 @@ export * from './governance';
 export * from './audit';
 export * from './metrics';
 export * from './alerts';
+export * from './collab';
+export * from './integrations';
