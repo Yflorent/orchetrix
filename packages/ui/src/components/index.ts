@@ -103,6 +103,18 @@ export {
   type MissionDependencyGraphProps,
 } from "./mission-dependency-graph/index.js";
 export {
+  MobileDrawer,
+  MobileBottomNav,
+  Sidebar,
+  MobileHeader,
+  type NavItem,
+  type MobileDrawerProps,
+  type MobileBottomNavProps,
+  type BottomNavItem,
+  type SidebarProps,
+  type MobileHeaderProps,
+} from "./navigation/index.js";
+export {
   ActivityHeatmap,
   HeatmapToolbar,
   HeatmapLegend,
