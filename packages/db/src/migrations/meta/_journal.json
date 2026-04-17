@@ -78,6 +78,55 @@
       "when": 1776969600000,
       "tag": "0010_slack_discord_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1776969700000,
+      "tag": "0011_approvals_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1776969800000,
+      "tag": "0011_security_vault_sso",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1777056000000,
+      "tag": "0013_audit_enrichment",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1777142400000,
+      "tag": "0014_rbac_departments",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1777228800000,
+      "tag": "0015_audit_fulltext",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1777315200000,
+      "tag": "0016_knowledge_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1777401600000,
+      "tag": "0017_marketplace_capabilities",
+      "breakpoints": true
     }
   ]
 }

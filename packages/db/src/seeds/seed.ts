@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
+import { randomBytes, createCipheriv } from 'node:crypto';
 import { createDatabase, closeDatabase } from '../client';
 import {
   organisations,
@@ -9,10 +10,51 @@ import {
   projects,
   missions,
   missionSequences,
+  labels,
+  missionLabels,
+  missionComments,
+  missionDependencies,
   capacites,
+  capaciteVersions,
   agentCapacites,
+  marketplaceListings,
+  marketplaceRatings,
+  marketplaceInstallations,
   customRoles,
+  permissions,
+  rolePermissions,
+  approvalPolicies,
+  vaultKeys,
+  knowledgeDocuments,
+  knowledgeChunks,
+  knowledgeTags,
+  knowledgeDocumentTags,
+  knowledgeShares,
 } from '../schema/index';
+
+const PERMISSION_CATALOG: { key: string; resource: string; action: string; description: string }[] = [
+  { key: 'org:read',           resource: 'org',        action: 'read',       description: "Lire les informations de l'organisation" },
+  { key: 'org:write',          resource: 'org',        action: 'write',      description: "Modifier l'organisation" },
+  { key: 'org:manage',         resource: 'org',        action: 'manage',     description: "Administration complete de l'organisation" },
+  { key: 'agent:read',         resource: 'agent',      action: 'read',       description: 'Voir les agents' },
+  { key: 'agent:manage',       resource: 'agent',      action: 'manage',     description: 'Creer, modifier, supprimer des agents' },
+  { key: 'agent:assign',       resource: 'agent',      action: 'assign',     description: 'Assigner des missions a des agents' },
+  { key: 'mission:read',       resource: 'mission',    action: 'read',       description: 'Lire les missions' },
+  { key: 'mission:manage',     resource: 'mission',    action: 'manage',     description: 'Creer, modifier, supprimer des missions' },
+  { key: 'mission:assign',     resource: 'mission',    action: 'assign',     description: 'Assigner des missions' },
+  { key: 'mission:update_own', resource: 'mission',    action: 'update_own', description: 'Modifier ses propres missions' },
+  { key: 'project:manage',     resource: 'project',    action: 'manage',     description: 'Gerer les projets' },
+  { key: 'objectif:manage',    resource: 'objectif',   action: 'manage',     description: 'Gerer les objectifs' },
+  { key: 'approval:decide',    resource: 'approval',   action: 'decide',     description: 'Approuver ou rejeter des demandes' },
+  { key: 'approval:request',   resource: 'approval',   action: 'request',    description: "Creer des demandes d'approbation" },
+  { key: 'budget:read',        resource: 'budget',     action: 'read',       description: 'Consulter les budgets' },
+  { key: 'budget:manage',      resource: 'budget',     action: 'manage',     description: 'Gerer les budgets' },
+  { key: 'governance:manage',  resource: 'governance', action: 'manage',     description: 'Gerer la gouvernance et les politiques' },
+  { key: 'secret:read',        resource: 'secret',     action: 'read',       description: 'Lire des secrets du coffre' },
+  { key: 'secret:write',       resource: 'secret',     action: 'write',      description: 'Creer et modifier des secrets' },
+  { key: 'secret:manage',      resource: 'secret',     action: 'manage',     description: 'Administration complete du coffre' },
+  { key: 'audit:read',         resource: 'audit',      action: 'read',       description: "Consulter le journal d'audit" },
+];
 
 interface AgentSeed {
   name: string;
@@ -130,14 +172,61 @@ async function seedTemplate(db: ReturnType<typeof createDatabase>, template: Tem
   });
   console.log(`  User: ${admin.name}`);
 
+  const permissionRows = await db
+    .select({ id: permissions.id, key: permissions.key })
+    .from(permissions)
+    .where(inArray(permissions.key, Array.from(new Set(template.roles.flatMap((r) => r.permissions)))));
+  const permissionIdByKey = new Map(permissionRows.map((p) => [p.key, p.id]));
+
   for (const role of template.roles) {
-    await db.insert(customRoles).values({
+    const [createdRole] = await db.insert(customRoles).values({
       organisationId: org.id,
       name: role.name,
       permissions: role.permissions,
-    });
+      isSystem: true,
+    }).returning();
+
+    const rolePermValues = role.permissions
+      .map((key) => permissionIdByKey.get(key))
+      .filter((id): id is string => Boolean(id))
+      .map((permissionId) => ({ roleId: createdRole.id, permissionId }));
+
+    if (rolePermValues.length > 0) {
+      await db.insert(rolePermissions).values(rolePermValues);
+    }
   }
-  console.log(`  Roles: ${template.roles.length} created`);
+  console.log(`  Roles: ${template.roles.length} created (wired to permission catalog)`);
+
+  if (template.templateType === 'enterprise') {
+    await db.insert(approvalPolicies).values({
+      organisationId: org.id,
+      type: 'budget_increase',
+      name: 'Augmentation budget > 5000 EUR',
+      description: 'Approbation a deux niveaux: directeur puis conseil',
+      slaHours: 48,
+      steps: [
+        { order: 1, name: 'Revue directeur', strategy: 'any', requiredCount: 1, requiredRoleName: 'directeur' },
+        { order: 2, name: 'Validation conseil', strategy: 'any', requiredCount: 1, requiredRoleName: 'conseil' },
+      ],
+    });
+    console.log(`  Approval policy: budget_increase (2 steps)`);
+  }
+
+  const wrapIv = randomBytes(12);
+  const wrapKey = randomBytes(32);
+  const cipher = createCipheriv('aes-256-gcm', wrapKey, wrapIv);
+  const placeholderDek = randomBytes(32);
+  const wrapped = Buffer.concat([cipher.update(placeholderDek), cipher.final()]);
+  const wrapTag = cipher.getAuthTag();
+  await db.insert(vaultKeys).values({
+    organisationId: org.id,
+    version: 1,
+    status: 'active',
+    wrappedKey: wrapped.toString('base64'),
+    wrapIv: wrapIv.toString('base64'),
+    wrapTag: wrapTag.toString('base64'),
+  });
+  console.log(`  Vault key v1 provisioned`);
 
   const agentMap: Record<string, string> = {};
   const agentEntries = Object.entries(template.agents);
@@ -166,13 +255,131 @@ async function seedTemplate(db: ReturnType<typeof createDatabase>, template: Tem
     type: 'builtin',
   }).returning();
 
+  const [capV1] = await db.insert(capaciteVersions).values({
+    capaciteId: cap.id,
+    version: '1.0.0',
+    major: 1,
+    minor: 0,
+    patch: 0,
+    changelog: 'Version initiale: gestion schemas, migrations, indexes.',
+    status: 'published',
+    publishedAt: new Date(),
+    metadata: { minPgVersion: '15', drizzleCompat: true },
+  }).returning();
+
+  const [capReact] = await db.insert(capacites).values({
+    organisationId: org.id,
+    name: 'Développement React',
+    slug: 'react-dev',
+    description: 'Composants React, hooks, state management, testing',
+    type: 'builtin',
+    category: 'frontend',
+    icon: '⚛️',
+    isPublic: true,
+  }).returning();
+
+  await db.insert(capaciteVersions).values({
+    capaciteId: capReact.id,
+    version: '1.0.0',
+    major: 1,
+    minor: 0,
+    patch: 0,
+    changelog: 'Version initiale: composants, hooks, tests.',
+    status: 'published',
+    publishedAt: new Date(),
+  });
+
+  const [capApi] = await db.insert(capacites).values({
+    organisationId: org.id,
+    name: 'API REST Express',
+    slug: 'api-rest-express',
+    description: 'Endpoints REST, middleware, validation Zod, error handling',
+    type: 'builtin',
+    category: 'backend',
+    icon: '🔌',
+    isPublic: true,
+  }).returning();
+
+  await db.insert(capaciteVersions).values({
+    capaciteId: capApi.id,
+    version: '1.0.0',
+    major: 1,
+    minor: 0,
+    patch: 0,
+    changelog: 'Version initiale: CRUD, middleware, validation.',
+    status: 'published',
+    publishedAt: new Date(),
+  });
+
+  const [listing1] = await db.insert(marketplaceListings).values({
+    capaciteId: cap.id,
+    organisationId: org.id,
+    title: 'Gestion PostgreSQL Avancée',
+    shortDescription: 'Schemas, migrations, optimisation et monitoring PostgreSQL',
+    longDescription: 'Capacité complète de gestion PostgreSQL incluant la création de schémas, les migrations automatisées, l\'optimisation d\'indexes et le monitoring de performance.',
+    category: 'database',
+    tags: ['postgresql', 'database', 'sql', 'migrations'],
+    icon: '🗄️',
+    pricingModel: 'free',
+    status: 'published',
+    publishedAt: new Date(),
+    installCount: 12,
+    avgRating: 4,
+    ratingCount: 3,
+  }).returning();
+
+  const [listing2] = await db.insert(marketplaceListings).values({
+    capaciteId: capReact.id,
+    organisationId: org.id,
+    title: 'React Development Kit',
+    shortDescription: 'Composants, hooks et patterns React modernes',
+    longDescription: 'Kit complet de développement React incluant composants réutilisables, hooks personnalisés, state management et stratégies de test.',
+    category: 'frontend',
+    tags: ['react', 'typescript', 'frontend', 'components'],
+    icon: '⚛️',
+    pricingModel: 'free',
+    status: 'published',
+    publishedAt: new Date(),
+    installCount: 25,
+    avgRating: 5,
+    ratingCount: 8,
+  }).returning();
+
+  await db.insert(marketplaceRatings).values([
+    {
+      listingId: listing1.id,
+      organisationId: org.id,
+      rating: 4,
+      title: 'Très utile pour les migrations',
+      review: 'Capacité solide pour gérer les schémas et migrations PostgreSQL.',
+    },
+    {
+      listingId: listing2.id,
+      organisationId: org.id,
+      rating: 5,
+      title: 'Indispensable',
+      review: 'Les hooks et composants fournis accélèrent considérablement le développement.',
+    },
+  ]);
+
+  await db.insert(marketplaceInstallations).values({
+    listingId: listing1.id,
+    capaciteId: cap.id,
+    organisationId: org.id,
+    versionId: capV1.id,
+    status: 'active',
+    autoUpdate: true,
+  });
+
   if (agentMap['dba']) {
     await db.insert(agentCapacites).values({
       agentId: agentMap['dba'],
       capaciteId: cap.id,
+      versionId: capV1.id,
     });
   }
-  console.log(`  Capacité: ${cap.name}`);
+  console.log(`  Capacités: ${cap.name}, ${capReact.name}, ${capApi.name}`);
+  console.log(`  Marketplace: 2 listings, 2 ratings, 1 installation`);
 
   const [objectif] = await db.insert(objectifs).values({
     organisationId: org.id,
@@ -202,27 +409,148 @@ async function seedTemplate(db: ReturnType<typeof createDatabase>, template: Tem
     { title: 'Implémenter le noyau organisationnel', status: 'in_progress', priority: 'critical', number: 2 },
   ];
 
+  const insertedMissions: { id: string; number: number }[] = [];
   for (const m of missionData) {
-    await db.insert(missions).values({
+    const [inserted] = await db.insert(missions).values({
       organisationId: org.id,
       identifier: `ORC-${m.number}`,
       missionNumber: m.number,
       title: m.title,
+      description: `Description détaillée pour: ${m.title}`,
       status: m.status,
       priority: m.priority,
       objectifId: objectif.id,
       projectId: project.id,
       assigneeAgentId: firstAgentId,
-    });
+    }).returning();
+    insertedMissions.push({ id: inserted.id, number: m.number });
   }
   console.log(`  Missions: ${missionData.length} created`);
 
+  const labelData = [
+    { name: 'bug', color: '#e03131' },
+    { name: 'feature', color: '#1971c2' },
+    { name: 'infra', color: '#2f9e44' },
+  ];
+  const insertedLabels: string[] = [];
+  for (const l of labelData) {
+    const [inserted] = await db.insert(labels).values({
+      organisationId: org.id,
+      name: l.name,
+      color: l.color,
+    }).returning();
+    insertedLabels.push(inserted.id);
+  }
+  console.log(`  Labels: ${labelData.length} created`);
+
+  if (insertedMissions.length >= 2 && insertedLabels.length >= 2) {
+    await db.insert(missionLabels).values([
+      { missionId: insertedMissions[0].id, labelId: insertedLabels[2] },
+      { missionId: insertedMissions[1].id, labelId: insertedLabels[1] },
+    ]);
+
+    await db.insert(missionDependencies).values({
+      missionId: insertedMissions[1].id,
+      dependsOnId: insertedMissions[0].id,
+      type: 'finish_to_start',
+    });
+
+    await db.insert(missionComments).values([
+      {
+        missionId: insertedMissions[0].id,
+        authorAgentId: firstAgentId,
+        body: 'Infrastructure de base configurée et validée.',
+      },
+      {
+        missionId: insertedMissions[1].id,
+        authorAgentId: firstAgentId,
+        body: 'Travail en cours sur le noyau organisationnel.',
+      },
+    ]);
+    console.log(`  Labels, dependencies, and comments linked`);
+  }
+
+  const [kbTag1] = await db.insert(knowledgeTags).values({
+    organisationId: org.id,
+    name: 'Architecture',
+    slug: 'architecture',
+    color: '#6366f1',
+    description: 'Documents relatifs à l\'architecture technique',
+  }).returning();
+
+  const [kbTag2] = await db.insert(knowledgeTags).values({
+    organisationId: org.id,
+    name: 'Onboarding',
+    slug: 'onboarding',
+    color: '#059669',
+    description: 'Guides d\'onboarding et documentation interne',
+  }).returning();
+
+  const [kbDoc] = await db.insert(knowledgeDocuments).values({
+    organisationId: org.id,
+    title: 'Guide d\'Architecture Orchestrix',
+    slug: 'guide-architecture',
+    sourceType: 'manual',
+    content: 'Ce document décrit l\'architecture globale de la plateforme Orchestrix, incluant le monorepo, les packages, et les conventions.',
+    summary: 'Architecture technique de la plateforme Orchestrix.',
+    language: 'fr',
+    embeddingModel: 'text-embedding-3-small',
+    status: 'indexed',
+    indexedAt: new Date(),
+    chunkCount: 2,
+    createdByUserId: admin.id,
+  }).returning();
+
+  await db.insert(knowledgeChunks).values([
+    {
+      documentId: kbDoc.id,
+      organisationId: org.id,
+      chunkIndex: 0,
+      content: 'Orchestrix est une plateforme d\'orchestration d\'agents IA. Elle utilise un monorepo pnpm avec TypeScript strict.',
+      tokenCount: 28,
+    },
+    {
+      documentId: kbDoc.id,
+      organisationId: org.id,
+      chunkIndex: 1,
+      content: 'La base de données utilise PostgreSQL 17 avec Drizzle ORM. Les migrations sont gérées via drizzle-kit.',
+      tokenCount: 25,
+    },
+  ]);
+
+  await db.insert(knowledgeDocumentTags).values([
+    { documentId: kbDoc.id, tagId: kbTag1.id },
+    { documentId: kbDoc.id, tagId: kbTag2.id },
+  ]);
+
+  await db.insert(knowledgeShares).values({
+    documentId: kbDoc.id,
+    organisationId: org.id,
+    shareType: 'organisation',
+    permission: 'read',
+    sharedByUserId: admin.id,
+  });
+
+  console.log(`  Knowledge base: 1 document, 2 chunks, 2 tags, 1 share`);
+
   return org;
+}
+
+async function seedPermissionCatalog(db: ReturnType<typeof createDatabase>) {
+  const existing = await db.select({ key: permissions.key }).from(permissions);
+  const existingKeys = new Set(existing.map((p) => p.key));
+  const missing = PERMISSION_CATALOG.filter((p) => !existingKeys.has(p.key));
+  if (missing.length > 0) {
+    await db.insert(permissions).values(missing);
+  }
+  console.log(`Permission catalog: ${PERMISSION_CATALOG.length} total (${missing.length} inserted)`);
 }
 
 async function seed() {
   console.log('Seeding Orchestrix database with 3 templates...');
   const db = createDatabase();
+
+  await seedPermissionCatalog(db);
 
   for (const template of templates) {
     await seedTemplate(db, template);
