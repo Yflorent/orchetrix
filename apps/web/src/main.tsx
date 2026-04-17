@@ -16,6 +16,9 @@ import { ActivityHeatmapPage } from "./pages/activity/activity-heatmap-page.js";
 import { DependencyGraphPage } from "./pages/missions/dependency-graph.js";
 import { WorkflowPage } from "./pages/workflow/workflow.js";
 import { NotificationCenterPage } from "./pages/notifications/notification-center.js";
+import { GovernancePanelPage } from "./pages/governance/governance-panel.js";
+import { KnowledgeExplorerPage } from "./pages/knowledge/explorer.js";
+import { KnowledgeDetailPage } from "./pages/knowledge/detail.js";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
@@ -44,6 +47,9 @@ createRoot(root).render(
           <Route path="/workflow" element={<WorkflowPage />} />
           <Route path="/activity/heatmap" element={<ActivityHeatmapPage />} />
           <Route path="/notifications" element={<NotificationCenterPage />} />
+          <Route path="/governance" element={<GovernancePanelPage />} />
+          <Route path="/knowledge/explorer" element={<KnowledgeExplorerPage />} />
+          <Route path="/knowledge/:id" element={<KnowledgeDetailPage />} />
           <Route
             path="*"
             element={
