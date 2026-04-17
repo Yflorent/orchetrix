@@ -19,6 +19,8 @@ import { NotificationCenterPage } from "./pages/notifications/notification-cente
 import { GovernancePanelPage } from "./pages/governance/governance-panel.js";
 import { KnowledgeExplorerPage } from "./pages/knowledge/explorer.js";
 import { KnowledgeDetailPage } from "./pages/knowledge/detail.js";
+import { StorePage } from "./pages/store/store.js";
+import { InstalledPage } from "./pages/store/installed.js";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
@@ -50,6 +52,8 @@ createRoot(root).render(
           <Route path="/governance" element={<GovernancePanelPage />} />
           <Route path="/knowledge/explorer" element={<KnowledgeExplorerPage />} />
           <Route path="/knowledge/:id" element={<KnowledgeDetailPage />} />
+          <Route path="/store" element={<StorePage />} />
+          <Route path="/store/installed" element={<InstalledPage />} />
           <Route
             path="*"
             element={
