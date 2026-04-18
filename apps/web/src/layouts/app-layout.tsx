@@ -183,12 +183,7 @@ export function AppLayout() {
   const { isMobile } = useBreakpoint();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const { notifications } = useNotifications(30_000);
-
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => n.readAt === null && n.archivedAt === null).length,
-    [notifications],
-  );
+  const { unreadCount } = useNotifications();
 
   const navItemsWithBadge = useMemo(
     () =>

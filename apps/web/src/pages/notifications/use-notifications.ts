@@ -1,22 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  mockNotifications,
-  mockPreferences,
-  type NotificationItem,
-  type NotificationPreference,
-  type NotificationChannel,
-  type NotificationCategory,
-} from "./mock-notifications-data.js";
+import { useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "../../lib/api.js";
+import { useSocketNotifications } from "./use-socket-notifications.js";
+import type {
+  NotificationItem,
+  NotificationPreference,
+  NotificationChannel,
+  NotificationCategory,
+} from "./types.js";
 
-interface NotificationsState {
+interface UseNotificationsResult {
   notifications: NotificationItem[];
   preferences: NotificationPreference[];
   loading: boolean;
   error: string | null;
   lastRefresh: Date;
-}
-
-interface UseNotificationsResult extends NotificationsState {
+  unreadCount: number;
+  connected: boolean;
   refresh: () => void;
   markRead: (id: string) => void;
   markUnread: (id: string) => void;
@@ -24,133 +24,117 @@ interface UseNotificationsResult extends NotificationsState {
   archive: (id: string) => void;
   reply: (id: string) => void;
   togglePreference: (channel: NotificationChannel, eventType: NotificationCategory) => void;
+  requestBrowserPermission: () => Promise<NotificationPermission | "unsupported">;
 }
 
 const ORG_ID = "default";
+const QUERY_KEY = ["notifications"];
 
-function swallow(_err: unknown): void {
-  // network failure is non-fatal: optimistic update already applied
-}
+function swallow(_err: unknown): void {}
 
 export function useNotifications(pollIntervalMs = 30_000): UseNotificationsResult {
-  const [state, setState] = useState<NotificationsState>({
-    notifications: [],
-    preferences: [],
-    loading: true,
-    error: null,
-    lastRefresh: new Date(),
+  const queryClient = useQueryClient();
+  const { connected, unreadCount, requestBrowserPermission } = useSocketNotifications();
+
+  const fallbackInterval = connected ? Math.max(pollIntervalMs, 300_000) : pollIntervalMs;
+  const { data, isLoading: loading, error, dataUpdatedAt, refetch } = useQuery({
+    queryKey: QUERY_KEY,
+    queryFn: () =>
+      apiFetch<{ data: NotificationItem[]; preferences?: NotificationPreference[] } | NotificationItem[]>(
+        `/api/v1/organisations/${ORG_ID}/notifications`,
+      ),
+    refetchInterval: fallbackInterval,
   });
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const fetchData = useCallback(() => {
-    setState((s) => ({ ...s, loading: true, error: null }));
+  const notifications: NotificationItem[] = Array.isArray(data) ? data : data?.data ?? [];
+  const preferences: NotificationPreference[] = Array.isArray(data) ? [] : data?.preferences ?? [];
 
-    fetch(`/api/v1/organisations/${ORG_ID}/notifications`)
-      .then((r) => {
-        if (!r.ok) throw new Error("notifications");
-        return r.json();
-      })
-      .then((res) => {
-        setState({
-          notifications: res.data ?? res,
-          preferences: res.preferences ?? mockPreferences,
-          loading: false,
-          error: null,
-          lastRefresh: new Date(),
-        });
-      })
-      .catch(() => {
-        setState((s) => ({
-          notifications: s.notifications.length ? s.notifications : mockNotifications,
-          preferences: s.preferences.length ? s.preferences : mockPreferences,
-          loading: false,
-          error: null,
-          lastRefresh: new Date(),
-        }));
+  const optimisticUpdate = useCallback(
+    (updater: (prev: NotificationItem[]) => NotificationItem[]) => {
+      queryClient.setQueryData(QUERY_KEY, (old: typeof data) => {
+        if (!old) return old;
+        if (Array.isArray(old)) return updater(old);
+        return { ...old, data: updater(old.data ?? []) };
       });
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-    intervalRef.current = setInterval(fetchData, pollIntervalMs);
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [fetchData, pollIntervalMs]);
+    },
+    [queryClient],
+  );
 
   const markRead = useCallback((id: string) => {
     const nowIso = new Date().toISOString();
-    setState((s) => ({
-      ...s,
-      notifications: s.notifications.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? nowIso } : n)),
-    }));
+    optimisticUpdate((items) => items.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? nowIso } : n)));
     fetch(`/api/v1/organisations/${ORG_ID}/notifications/${id}/read`, { method: "POST" }).catch(swallow);
-  }, []);
+  }, [optimisticUpdate]);
 
   const markUnread = useCallback((id: string) => {
-    setState((s) => ({
-      ...s,
-      notifications: s.notifications.map((n) => (n.id === id ? { ...n, readAt: null } : n)),
-    }));
+    optimisticUpdate((items) => items.map((n) => (n.id === id ? { ...n, readAt: null } : n)));
     fetch(`/api/v1/organisations/${ORG_ID}/notifications/${id}/unread`, { method: "POST" }).catch(swallow);
-  }, []);
+  }, [optimisticUpdate]);
 
   const markAllRead = useCallback(() => {
     const nowIso = new Date().toISOString();
-    setState((s) => ({
-      ...s,
-      notifications: s.notifications.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })),
-    }));
+    optimisticUpdate((items) => items.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
     fetch(`/api/v1/organisations/${ORG_ID}/notifications/read-all`, { method: "POST" }).catch(swallow);
-  }, []);
+  }, [optimisticUpdate]);
 
   const archive = useCallback((id: string) => {
     const nowIso = new Date().toISOString();
-    setState((s) => ({
-      ...s,
-      notifications: s.notifications.map((n) => (n.id === id ? { ...n, archivedAt: nowIso } : n)),
-    }));
+    optimisticUpdate((items) => items.map((n) => (n.id === id ? { ...n, archivedAt: nowIso } : n)));
     fetch(`/api/v1/organisations/${ORG_ID}/notifications/${id}/archive`, { method: "POST" }).catch(swallow);
-  }, []);
+  }, [optimisticUpdate]);
 
   const reply = useCallback((id: string) => {
-    const target = state.notifications.find((n) => n.id === id);
+    const target = notifications.find((n) => n.id === id);
     if (!target) return;
-    const data = target.data as { missionId?: string; identifier?: string; agentId?: string };
-    if (data.missionId) {
-      window.location.href = `/missions/${data.missionId}`;
+    const d = target.data as { missionId?: string; agentId?: string };
+    if (d.missionId) {
+      window.location.href = `/missions/${d.missionId}`;
       return;
     }
-    if (data.agentId) {
-      window.location.href = `/agents/${data.agentId}`;
+    if (d.agentId) {
+      window.location.href = `/agents/${d.agentId}`;
     }
-  }, [state.notifications]);
+  }, [notifications]);
 
   const togglePreference = useCallback(
     (channel: NotificationChannel, eventType: NotificationCategory) => {
-      setState((s) => ({
-        ...s,
-        preferences: s.preferences.map((p) =>
-          p.channel === channel && p.eventType === eventType ? { ...p, enabled: !p.enabled } : p,
-        ),
-      }));
+      queryClient.setQueryData(QUERY_KEY, (old: typeof data) => {
+        if (!old || Array.isArray(old)) return old;
+        return {
+          ...old,
+          preferences: (old.preferences ?? []).map((p: NotificationPreference) =>
+            p.channel === channel && p.eventType === eventType ? { ...p, enabled: !p.enabled } : p,
+          ),
+        };
+      });
       fetch(`/api/v1/organisations/${ORG_ID}/notifications/preferences`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ channel, eventType, toggle: true }),
       }).catch(swallow);
     },
-    [],
+    [queryClient],
   );
 
+  const computedUnreadCount = connected
+    ? unreadCount
+    : notifications.filter((n) => !n.readAt).length;
+
   return {
-    ...state,
-    refresh: fetchData,
+    notifications,
+    preferences,
+    loading,
+    error: error ? (error instanceof Error ? error.message : "Erreur inconnue") : null,
+    lastRefresh: new Date(dataUpdatedAt),
+    unreadCount: computedUnreadCount,
+    connected,
+    refresh: () => { refetch(); },
     markRead,
     markUnread,
     markAllRead,
     archive,
     reply,
     togglePreference,
+    requestBrowserPermission,
   };
 }
