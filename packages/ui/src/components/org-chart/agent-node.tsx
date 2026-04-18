@@ -14,8 +14,10 @@ interface AgentNodeData {
 }
 type AgentNodeType = Node<AgentNodeData, "agentNode">;
 
+const defaultColors: NodeColorSet = { bg: "#f3f4f6", text: "#374151", border: "#9ca3af" };
+
 function AgentNodeComponent({ data }: NodeProps<AgentNodeType>) {
-  const { agent, compact, colors, highlighted, selected, dimmed } = data;
+  const { agent, compact, colors = defaultColors, highlighted = false, selected = false, dimmed = false } = data;
   const status = statusIndicator[agent.status] ?? statusIndicator.idle;
 
   const initials = agent.name
