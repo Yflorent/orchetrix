@@ -19,6 +19,12 @@ export const agents = pgTable('agents', {
     intervalSec: 3600,
     maxConcurrentRuns: 1,
   }),
+  modelId: varchar('model_id', { length: 100 }),
+  systemPrompt: text('system_prompt'),
+  modelParams: jsonb('model_params').notNull().default({
+    temperature: 0.7,
+    maxTokens: 4096,
+  }),
   capabilitiesSummary: text('capabilities_summary'),
   lastPulseAt: timestamp('last_pulse_at', { withTimezone: true }),
   pauseReason: text('pause_reason'),

@@ -32,6 +32,11 @@ const orgScopedParams = z.object({
   orgId: z.string().uuid(),
 });
 
+const modelParamsSchema = z.object({
+  temperature: z.number().min(0).max(2).optional().default(0.7),
+  maxTokens: z.number().int().min(1).max(1_000_000).optional().default(4096),
+});
+
 const createAgentSchema = z.object({
   name: z.string().min(1).max(255),
   title: z.string().max(255).nullish(),
@@ -40,6 +45,9 @@ const createAgentSchema = z.object({
   reportsTo: z.string().uuid().nullish(),
   adapterType: z.string().min(1).max(50),
   adapterConfig: z.record(z.unknown()).optional().default({}),
+  modelId: z.string().max(100).nullish(),
+  systemPrompt: z.string().nullish(),
+  modelParams: modelParamsSchema.optional(),
   capabilitiesSummary: z.string().nullish(),
   budgetMonthlyCents: z.number().int().min(0).optional().default(0),
 });
@@ -52,6 +60,9 @@ const updateAgentSchema = z.object({
   status: agentStatusEnum.optional(),
   reportsTo: z.string().uuid().nullish(),
   adapterConfig: z.record(z.unknown()).optional(),
+  modelId: z.string().max(100).nullish(),
+  systemPrompt: z.string().nullish(),
+  modelParams: modelParamsSchema.optional(),
   capabilitiesSummary: z.string().nullish(),
   budgetMonthlyCents: z.number().int().min(0).optional(),
 });
@@ -117,6 +128,9 @@ router.post(
         reportsTo: req.body.reportsTo ?? null,
         adapterType: req.body.adapterType,
         adapterConfig: req.body.adapterConfig,
+        modelId: req.body.modelId ?? null,
+        systemPrompt: req.body.systemPrompt ?? null,
+        modelParams: req.body.modelParams ?? { temperature: 0.7, maxTokens: 4096 },
         capabilitiesSummary: req.body.capabilitiesSummary ?? null,
         budgetMonthlyCents: req.body.budgetMonthlyCents,
       })
@@ -249,6 +263,9 @@ router.patch(
     if (body.status !== undefined) updates.status = body.status;
     if (body.reportsTo !== undefined) updates.reportsTo = body.reportsTo;
     if (body.adapterConfig !== undefined) updates.adapterConfig = body.adapterConfig;
+    if (body.modelId !== undefined) updates.modelId = body.modelId;
+    if (body.systemPrompt !== undefined) updates.systemPrompt = body.systemPrompt;
+    if (body.modelParams !== undefined) updates.modelParams = body.modelParams;
     if (body.capabilitiesSummary !== undefined)
       updates.capabilitiesSummary = body.capabilitiesSummary;
     if (body.budgetMonthlyCents !== undefined)

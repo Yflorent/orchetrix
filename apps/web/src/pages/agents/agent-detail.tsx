@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, Link } from "react-router";
 import { motion } from "framer-motion";
 import { ProfileHeader } from "./components/profile-header.js";
@@ -6,8 +7,15 @@ import { CapabilitiesList } from "./components/capabilities-list.js";
 import { ActivitySparkline } from "./components/activity-sparkline.js";
 import { HierarchySection } from "./components/hierarchy-section.js";
 import { MissionHistory } from "./components/mission-history.js";
+import { AgentConfigTab } from "./components/agent-config-tab.js";
 import { useAgent } from "./use-agent.js";
-import { MOCK_AGENT } from "./mock-data.js";
+
+type TabKey = "profile" | "configuration";
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "profile", label: "Profil" },
+  { key: "configuration", label: "Configuration" },
+];
 
 function LoadingSkeleton() {
   return (
@@ -57,10 +65,8 @@ function ErrorState({ message }: { message: string }) {
 
 export function AgentDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { agent: apiAgent, loading, error } = useAgent(id);
-
-  // Use API data when available, fall back to mock data during development
-  const agent = apiAgent ?? (!loading && !error ? { ...MOCK_AGENT, id: id ?? MOCK_AGENT.id } : null);
+  const { agent, loading, error } = useAgent(id);
+  const [activeTab, setActiveTab] = useState<TabKey>("profile");
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-secondary)]">
@@ -79,7 +85,7 @@ export function AgentDetailPage() {
 
       {loading && <LoadingSkeleton />}
 
-      {!loading && error && !apiAgent && <ErrorState message={error} />}
+      {!loading && error && !agent && <ErrorState message={error} />}
 
       {agent && (
         <motion.div
@@ -92,20 +98,46 @@ export function AgentDetailPage() {
             <ProfileHeader agent={agent} />
           </div>
 
-          <div className="mb-8">
-            <MetricsRow metrics={agent.metrics} />
+          <div className="mb-6 border-b border-[var(--color-border)]">
+            <nav className="flex gap-6" aria-label="Tabs">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`pb-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                    activeTab === tab.key
+                      ? "border-[var(--color-border-focus)] text-[var(--color-text-primary)]"
+                      : "border-transparent text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            <CapabilitiesList capabilities={agent.capabilities} />
-            <ActivitySparkline />
-          </div>
+          {activeTab === "profile" && (
+            <>
+              <div className="mb-8">
+                <MetricsRow metrics={agent.metrics} />
+              </div>
 
-          <div className="mb-8">
-            <HierarchySection hierarchy={agent.hierarchy} />
-          </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <CapabilitiesList capabilities={agent.capabilities} />
+                <ActivitySparkline />
+              </div>
 
-          <MissionHistory missions={agent.recentMissions} />
+              <div className="mb-8">
+                <HierarchySection hierarchy={agent.hierarchy} />
+              </div>
+
+              <MissionHistory missions={agent.recentMissions} />
+            </>
+          )}
+
+          {activeTab === "configuration" && (
+            <AgentConfigTab agent={agent} />
+          )}
         </motion.div>
       )}
     </div>
