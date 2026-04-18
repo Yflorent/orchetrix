@@ -1,5 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { useNotifications } from "../pages/notifications/use-notifications.js";
 import {
   MobileDrawer,
   MobileBottomNav,
@@ -182,6 +183,20 @@ export function AppLayout() {
   const { isMobile } = useBreakpoint();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { notifications } = useNotifications(30_000);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => n.readAt === null && n.archivedAt === null).length,
+    [notifications],
+  );
+
+  const navItemsWithBadge = useMemo(
+    () =>
+      navItems.map((item) =>
+        item.href === "/notifications" ? { ...item, badge: unreadCount } : item,
+      ),
+    [unreadCount],
+  );
 
   const handleNavigate = useCallback(
     (href: string) => {
@@ -210,7 +225,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-[var(--color-bg-secondary)] flex">
       <Sidebar
-        items={navItems}
+        items={navItemsWithBadge}
         currentPath={location.pathname}
         onNavigate={handleNavigate}
         collapsed={sidebarCollapsed}
@@ -222,7 +237,7 @@ export function AppLayout() {
       <MobileDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        items={navItems}
+        items={navItemsWithBadge}
         currentPath={location.pathname}
         onNavigate={handleNavigate}
         header={logoHeader}

@@ -60,7 +60,14 @@ export function Sidebar({
                     : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]",
                 )}
               >
-                <span className="w-5 h-5 flex-shrink-0">{item.icon}</span>
+                <span className="w-5 h-5 flex-shrink-0 relative">
+                  {item.icon}
+                  {item.badge != null && item.badge > 0 && (
+                    <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  )}
+                </span>
                 {!collapsed && <span>{item.label}</span>}
               </button>
 
