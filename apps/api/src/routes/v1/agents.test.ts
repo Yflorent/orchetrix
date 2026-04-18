@@ -45,7 +45,7 @@ beforeAll(async () => {
       settings: {},
     })
     .returning();
-  orgId = org.id;
+  orgId = org!.id;
 }, 30_000);
 
 afterAll(async () => {

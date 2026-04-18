@@ -1,10 +1,13 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { eq, and, or, ilike, count, desc, isNotNull, lt } from "drizzle-orm";
+import { eq, and, or, ilike, count, desc, asc, isNotNull, isNull, lt, inArray, sql } from "drizzle-orm";
 import {
   getDatabase,
   missions,
   missionComments,
+  missionCommentEdits,
+  missionCommentReactions,
+  missionCommentMentions,
   missionSequences,
   missionLabels,
   labels,
@@ -15,6 +18,15 @@ import { authenticate } from "../../middleware/auth.js";
 import { tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
 import { ApiError } from "../../errors/index.js";
+import {
+  extractMentions,
+  resolveMentions,
+  replaceMentions,
+  notifyMentions,
+  getAuthorName,
+  getCommentAuthorNames,
+  searchMentionables,
+} from "../../services/comments.js";
 
 const LOCK_TIMEOUT_MINUTES = 30;
 
@@ -84,9 +96,29 @@ const createCommentSchema = z.object({
   parentId: z.string().uuid().optional(),
 });
 
+const updateCommentSchema = z.object({
+  body: z.string().min(1),
+});
+
 const listCommentsQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  includeDeleted: z.coerce.boolean().default(false),
+});
+
+const commentIdParams = z.object({
+  id: z.string().uuid(),
+  commentId: z.string().uuid(),
+});
+
+const EMOJI_MAX = 32;
+const reactionSchema = z.object({
+  emoji: z.string().min(1).max(EMOJI_MAX),
+});
+
+const mentionableQuery = z.object({
+  q: z.string().optional().default(""),
+  limit: z.coerce.number().int().min(1).max(25).default(10),
 });
 
 router.use(authenticate);
@@ -238,7 +270,7 @@ router.post(
       .where(
         and(isNotNull(missions.lockedBy), lt(missions.lockedAt, cutoff)),
       )
-      .returning({ id: missions.id });
+      .returning();
 
     res.json({ expired: expired.length, ids: expired.map((e) => e.id) });
   },
@@ -493,14 +525,14 @@ router.post(
 );
 
 
-// GET /missions/:id/comments - List comments
+// GET /missions/:id/comments - List comments with reactions + mentions
 router.get(
   "/missions/:id/comments",
   validate({ params: missionIdParams, query: listCommentsQuery }),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
-    const { page, limit } = listCommentsQuery.parse(req.query);
+    const { page, limit, includeDeleted } = listCommentsQuery.parse(req.query);
     const offset = (page - 1) * limit;
 
     const [mission] = await db
@@ -513,23 +545,114 @@ router.get(
       throw ApiError.notFound("MISSION_NOT_FOUND", "Mission not found");
     }
 
-    const where = eq(missionComments.missionId, id);
+    const conditions = [eq(missionComments.missionId, id)];
+    if (!includeDeleted) conditions.push(isNull(missionComments.deletedAt));
+    const where = and(...conditions);
 
     const [items, countResult] = await Promise.all([
       db
         .select()
         .from(missionComments)
         .where(where)
-        .orderBy(desc(missionComments.createdAt))
+        .orderBy(asc(missionComments.createdAt))
         .limit(limit)
         .offset(offset),
       db.select({ total: count() }).from(missionComments).where(where),
     ]);
 
     const total = countResult[0]?.total ?? 0;
+    const commentIds = items.map((c) => c.id);
+
+    const [reactionRows, mentionRows] = commentIds.length
+      ? await Promise.all([
+          db
+            .select()
+            .from(missionCommentReactions)
+            .where(inArray(missionCommentReactions.commentId, commentIds)),
+          db
+            .select()
+            .from(missionCommentMentions)
+            .where(inArray(missionCommentMentions.commentId, commentIds)),
+        ])
+      : [[] as (typeof missionCommentReactions.$inferSelect)[], [] as (typeof missionCommentMentions.$inferSelect)[]];
+
+    const userIds = new Set<string>();
+    const agentIds = new Set<string>();
+    for (const c of items) {
+      if (c.authorUserId) userIds.add(c.authorUserId);
+      if (c.authorAgentId) agentIds.add(c.authorAgentId);
+    }
+    for (const m of mentionRows) {
+      if (m.mentionedUserId) userIds.add(m.mentionedUserId);
+      if (m.mentionedAgentId) agentIds.add(m.mentionedAgentId);
+    }
+    for (const r of reactionRows) {
+      if (r.reactorUserId) userIds.add(r.reactorUserId);
+      if (r.reactorAgentId) agentIds.add(r.reactorAgentId);
+    }
+
+    const { users: userMap, agents: agentMap } = await getCommentAuthorNames(
+      [...userIds],
+      [...agentIds],
+    );
+
+    const viewerId = req.user?.sub;
+
+    const reactionsByComment = new Map<string, Record<string, { count: number; reacted: boolean; users: { id: string; name: string }[] }>>();
+    for (const r of reactionRows) {
+      const byEmoji = reactionsByComment.get(r.commentId) ?? {};
+      const key = r.emoji;
+      const entry = byEmoji[key] ?? { count: 0, reacted: false, users: [] };
+      entry.count += 1;
+      if (r.reactorUserId && r.reactorUserId === viewerId) entry.reacted = true;
+      if (r.reactorUserId) {
+        entry.users.push({ id: r.reactorUserId, name: userMap.get(r.reactorUserId) ?? "User" });
+      } else if (r.reactorAgentId) {
+        const a = agentMap.get(r.reactorAgentId);
+        entry.users.push({ id: r.reactorAgentId, name: a?.name ?? "Agent" });
+      }
+      byEmoji[key] = entry;
+      reactionsByComment.set(r.commentId, byEmoji);
+    }
+
+    const mentionsByComment = new Map<string, { userId: string | null; agentId: string | null; name: string }[]>();
+    for (const m of mentionRows) {
+      const arr = mentionsByComment.get(m.commentId) ?? [];
+      if (m.mentionedUserId) {
+        arr.push({ userId: m.mentionedUserId, agentId: null, name: userMap.get(m.mentionedUserId) ?? "User" });
+      } else if (m.mentionedAgentId) {
+        const a = agentMap.get(m.mentionedAgentId);
+        arr.push({ userId: null, agentId: m.mentionedAgentId, name: a?.name ?? "Agent" });
+      }
+      mentionsByComment.set(m.commentId, arr);
+    }
+
+    const data = items.map((c) => {
+      const authorName = c.authorUserId
+        ? userMap.get(c.authorUserId) ?? "Utilisateur"
+        : c.authorAgentId
+          ? agentMap.get(c.authorAgentId)?.name ?? "Agent"
+          : "Inconnu";
+      return {
+        id: c.id,
+        missionId: c.missionId,
+        body: c.deletedAt ? "" : c.body,
+        parentId: c.parentId,
+        authorUserId: c.authorUserId,
+        authorAgentId: c.authorAgentId,
+        authorName,
+        editedAt: c.editedAt,
+        editCount: c.editCount,
+        deletedAt: c.deletedAt,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        reactions: reactionsByComment.get(c.id) ?? {},
+        mentions: mentionsByComment.get(c.id) ?? [],
+      };
+    });
 
     res.json({
-      data: items,
+      data,
       pagination: {
         page,
         limit,
@@ -540,7 +663,7 @@ router.get(
   },
 );
 
-// POST /missions/:id/comments - Create comment
+// POST /missions/:id/comments - Create comment (with mention parsing + notifications)
 router.post(
   "/missions/:id/comments",
   validate({ params: missionIdParams, body: createCommentSchema }),
@@ -550,7 +673,7 @@ router.post(
     const { body, parentId } = req.body;
 
     const [mission] = await db
-      .select({ id: missions.id })
+      .select({ id: missions.id, organisationId: missions.organisationId })
       .from(missions)
       .where(eq(missions.id, id))
       .limit(1);
@@ -559,17 +682,315 @@ router.post(
       throw ApiError.notFound("MISSION_NOT_FOUND", "Mission not found");
     }
 
+    if (parentId) {
+      const [parent] = await db
+        .select({ id: missionComments.id, missionId: missionComments.missionId })
+        .from(missionComments)
+        .where(eq(missionComments.id, parentId))
+        .limit(1);
+      if (!parent || parent.missionId !== id) {
+        throw ApiError.badRequest("VALIDATION_ERROR", "parentId must reference a comment on this mission");
+      }
+    }
+
+    const authorUserId = req.user!.sub;
+
     const [comment] = await db
       .insert(missionComments)
       .values({
         missionId: id,
         body,
         parentId: parentId ?? null,
-        authorUserId: req.user!.sub,
+        authorUserId,
       })
       .returning();
 
+    const parsed = extractMentions(body);
+    if (parsed.length > 0) {
+      const resolved = await resolveMentions(
+        mission.organisationId,
+        parsed.map((p) => p.handle),
+      );
+      if (resolved.length > 0) {
+        await replaceMentions(comment!.id, resolved);
+        const actorName = await getAuthorName(authorUserId);
+        await notifyMentions({
+          organisationId: mission.organisationId,
+          missionId: id,
+          commentId: comment!.id,
+          commentBody: body,
+          actorName,
+          mentions: resolved.filter((m) => m.userId !== authorUserId),
+        });
+      }
+    }
+
     res.status(201).json(comment);
+  },
+);
+
+// PATCH /missions/:id/comments/:commentId - Edit comment (saves previous body to history)
+router.patch(
+  "/missions/:id/comments/:commentId",
+  validate({ params: commentIdParams, body: updateCommentSchema }),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const { id, commentId } = req.params as { id: string; commentId: string };
+    const { body } = req.body as { body: string };
+    const viewer = req.user!.sub;
+
+    const [comment] = await db
+      .select()
+      .from(missionComments)
+      .where(and(eq(missionComments.id, commentId), eq(missionComments.missionId, id)))
+      .limit(1);
+
+    if (!comment) throw ApiError.notFound("NOT_FOUND", "Comment not found");
+    if (comment.deletedAt) throw ApiError.badRequest("VALIDATION_ERROR", "Cannot edit deleted comment");
+    if (comment.authorUserId !== viewer) {
+      throw ApiError.forbidden("Only the author can edit this comment");
+    }
+
+    if (body === comment.body) {
+      res.json(comment);
+      return;
+    }
+
+    const [mission] = await db
+      .select({ organisationId: missions.organisationId })
+      .from(missions)
+      .where(eq(missions.id, id))
+      .limit(1);
+    if (!mission) throw ApiError.notFound("MISSION_NOT_FOUND", "Mission not found");
+
+    const now = new Date();
+
+    const [updated] = await db.transaction(async (tx) => {
+      await tx.insert(missionCommentEdits).values({
+        commentId,
+        previousBody: comment.body,
+        editedByUserId: viewer,
+      });
+      return tx
+        .update(missionComments)
+        .set({
+          body,
+          editedAt: now,
+          editCount: sql`${missionComments.editCount} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(missionComments.id, commentId))
+        .returning();
+    });
+
+    const parsed = extractMentions(body);
+    const resolved = parsed.length
+      ? await resolveMentions(
+          mission.organisationId,
+          parsed.map((p) => p.handle),
+        )
+      : [];
+
+    const existing = await db
+      .select({
+        userId: missionCommentMentions.mentionedUserId,
+        agentId: missionCommentMentions.mentionedAgentId,
+      })
+      .from(missionCommentMentions)
+      .where(eq(missionCommentMentions.commentId, commentId));
+
+    await replaceMentions(commentId, resolved);
+
+    const existingKeys = new Set(existing.map((e) => `${e.userId ?? ""}|${e.agentId ?? ""}`));
+    const newOnes = resolved.filter((m) => !existingKeys.has(`${m.userId ?? ""}|${m.agentId ?? ""}`));
+    if (newOnes.length > 0) {
+      const actorName = await getAuthorName(viewer);
+      await notifyMentions({
+        organisationId: mission.organisationId,
+        missionId: id,
+        commentId,
+        commentBody: body,
+        actorName,
+        mentions: newOnes.filter((m) => m.userId !== viewer),
+      });
+    }
+
+    res.json(updated);
+  },
+);
+
+// DELETE /missions/:id/comments/:commentId - Soft delete
+router.delete(
+  "/missions/:id/comments/:commentId",
+  validate({ params: commentIdParams }),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const { id, commentId } = req.params as { id: string; commentId: string };
+    const viewer = req.user!.sub;
+
+    const [comment] = await db
+      .select()
+      .from(missionComments)
+      .where(and(eq(missionComments.id, commentId), eq(missionComments.missionId, id)))
+      .limit(1);
+    if (!comment) throw ApiError.notFound("NOT_FOUND", "Comment not found");
+    if (comment.deletedAt) {
+      res.status(204).end();
+      return;
+    }
+    if (comment.authorUserId !== viewer) {
+      throw ApiError.forbidden("Only the author can delete this comment");
+    }
+
+    const now = new Date();
+    await db
+      .update(missionComments)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(eq(missionComments.id, commentId));
+
+    res.status(204).end();
+  },
+);
+
+// GET /missions/:id/comments/:commentId/history - Edit history
+router.get(
+  "/missions/:id/comments/:commentId/history",
+  validate({ params: commentIdParams }),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const { id, commentId } = req.params as { id: string; commentId: string };
+
+    const [comment] = await db
+      .select({ id: missionComments.id })
+      .from(missionComments)
+      .where(and(eq(missionComments.id, commentId), eq(missionComments.missionId, id)))
+      .limit(1);
+    if (!comment) throw ApiError.notFound("NOT_FOUND", "Comment not found");
+
+    const rows = await db
+      .select({
+        id: missionCommentEdits.id,
+        previousBody: missionCommentEdits.previousBody,
+        editedByUserId: missionCommentEdits.editedByUserId,
+        editedByAgentId: missionCommentEdits.editedByAgentId,
+        editedAt: missionCommentEdits.editedAt,
+      })
+      .from(missionCommentEdits)
+      .where(eq(missionCommentEdits.commentId, commentId))
+      .orderBy(desc(missionCommentEdits.editedAt));
+
+    res.json({ data: rows });
+  },
+);
+
+// POST /missions/:id/comments/:commentId/reactions - Add reaction (idempotent)
+router.post(
+  "/missions/:id/comments/:commentId/reactions",
+  validate({ params: commentIdParams, body: reactionSchema }),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const { id, commentId } = req.params as { id: string; commentId: string };
+    const { emoji } = req.body as { emoji: string };
+    const viewer = req.user!.sub;
+
+    const [comment] = await db
+      .select({ id: missionComments.id })
+      .from(missionComments)
+      .where(and(eq(missionComments.id, commentId), eq(missionComments.missionId, id), isNull(missionComments.deletedAt)))
+      .limit(1);
+    if (!comment) throw ApiError.notFound("NOT_FOUND", "Comment not found");
+
+    const existing = await db
+      .select({ id: missionCommentReactions.id })
+      .from(missionCommentReactions)
+      .where(
+        and(
+          eq(missionCommentReactions.commentId, commentId),
+          eq(missionCommentReactions.emoji, emoji),
+          eq(missionCommentReactions.reactorUserId, viewer),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length === 0) {
+      await db.insert(missionCommentReactions).values({
+        commentId,
+        emoji,
+        reactorUserId: viewer,
+      });
+    }
+
+    const rows = await db
+      .select()
+      .from(missionCommentReactions)
+      .where(eq(missionCommentReactions.commentId, commentId));
+
+    const summary: Record<string, { count: number; reacted: boolean }> = {};
+    for (const r of rows) {
+      const entry = summary[r.emoji] ?? { count: 0, reacted: false };
+      entry.count += 1;
+      if (r.reactorUserId === viewer) entry.reacted = true;
+      summary[r.emoji] = entry;
+    }
+
+    res.status(201).json({ reactions: summary });
+  },
+);
+
+// DELETE /missions/:id/comments/:commentId/reactions/:emoji - Remove reaction
+router.delete(
+  "/missions/:id/comments/:commentId/reactions",
+  validate({ params: commentIdParams, body: reactionSchema }),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const { id, commentId } = req.params as { id: string; commentId: string };
+    const { emoji } = req.body as { emoji: string };
+    const viewer = req.user!.sub;
+
+    const [comment] = await db
+      .select({ id: missionComments.id })
+      .from(missionComments)
+      .where(and(eq(missionComments.id, commentId), eq(missionComments.missionId, id)))
+      .limit(1);
+    if (!comment) throw ApiError.notFound("NOT_FOUND", "Comment not found");
+
+    await db
+      .delete(missionCommentReactions)
+      .where(
+        and(
+          eq(missionCommentReactions.commentId, commentId),
+          eq(missionCommentReactions.emoji, emoji),
+          eq(missionCommentReactions.reactorUserId, viewer),
+        ),
+      );
+
+    const rows = await db
+      .select()
+      .from(missionCommentReactions)
+      .where(eq(missionCommentReactions.commentId, commentId));
+
+    const summary: Record<string, { count: number; reacted: boolean }> = {};
+    for (const r of rows) {
+      const entry = summary[r.emoji] ?? { count: 0, reacted: false };
+      entry.count += 1;
+      if (r.reactorUserId === viewer) entry.reacted = true;
+      summary[r.emoji] = entry;
+    }
+
+    res.json({ reactions: summary });
+  },
+);
+
+// GET /organisations/:orgId/mentionables - Autocomplete users + agents
+router.get(
+  "/organisations/:orgId/mentionables",
+  validate({ params: orgScopedParams, query: mentionableQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { q, limit } = mentionableQuery.parse(req.query);
+    const data = await searchMentionables(orgId, q, limit);
+    res.json({ data });
   },
 );
 

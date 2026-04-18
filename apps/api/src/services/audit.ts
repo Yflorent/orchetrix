@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, lt, type SQL } from "drizzle-orm";
+import { eq, and, gte, lte, desc, lt, sql, type SQL } from "drizzle-orm";
 import { getDatabase, auditLogs } from "@orchestrix/db";
 
 export interface AuditEntry {
@@ -9,9 +9,12 @@ export interface AuditEntry {
   action: string;
   entityType: string;
   entityId: string;
+  severity?: string;
+  requestId?: string | null;
   changes?: unknown;
   metadata?: unknown;
   ipAddress?: string | null;
+  userAgent?: string | null;
 }
 
 export async function appendAuditLog(entry: AuditEntry) {
@@ -26,9 +29,12 @@ export async function appendAuditLog(entry: AuditEntry) {
       action: entry.action,
       entityType: entry.entityType,
       entityId: entry.entityId,
+      severity: entry.severity ?? "info",
+      requestId: entry.requestId ?? null,
       changes: entry.changes ?? null,
       metadata: entry.metadata ?? {},
       ipAddress: entry.ipAddress ?? null,
+      userAgent: entry.userAgent ?? null,
     })
     .returning();
   return row!;
@@ -41,6 +47,7 @@ export interface AuditQueryFilters {
   action?: string;
   entityType?: string;
   entityId?: string;
+  severity?: string;
   from?: Date;
   to?: Date;
   cursor?: string;
@@ -78,6 +85,10 @@ export async function queryAuditLogs(filters: AuditQueryFilters) {
     conditions.push(eq(auditLogs.entityId, filters.entityId));
   }
 
+  if (filters.severity) {
+    conditions.push(eq(auditLogs.severity, filters.severity));
+  }
+
   if (filters.from) {
     conditions.push(gte(auditLogs.createdAt, filters.from));
   }
@@ -88,6 +99,20 @@ export async function queryAuditLogs(filters: AuditQueryFilters) {
 
   if (filters.cursor) {
     conditions.push(lt(auditLogs.createdAt, new Date(filters.cursor)));
+  }
+
+  if (filters.search) {
+    const tsQuery = filters.search
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-zA-Z0-9À-ÿ_.-]/g, ""))
+      .filter(Boolean)
+      .join(" & ");
+    if (tsQuery) {
+      conditions.push(
+        sql`${auditLogs.searchVector} @@ to_tsquery('simple', ${tsQuery})`,
+      );
+    }
   }
 
   const rows = await db
@@ -102,4 +127,99 @@ export async function queryAuditLogs(filters: AuditQueryFilters) {
   const nextCursor = hasMore && data.length > 0 ? data[data.length - 1]!.createdAt.toISOString() : null;
 
   return { data, nextCursor, hasMore };
+}
+
+export async function queryAllAuditLogs(filters: Omit<AuditQueryFilters, "cursor" | "limit">) {
+  const db = getDatabase();
+  const maxExport = 10_000;
+
+  const conditions: SQL[] = [eq(auditLogs.organisationId, filters.organisationId)];
+
+  if (filters.actorType) conditions.push(eq(auditLogs.actorType, filters.actorType));
+  if (filters.actorId) {
+    if (filters.actorType === "agent") conditions.push(eq(auditLogs.actorAgentId, filters.actorId));
+    else if (filters.actorType === "user") conditions.push(eq(auditLogs.actorUserId, filters.actorId));
+  }
+  if (filters.action) conditions.push(eq(auditLogs.action, filters.action));
+  if (filters.entityType) conditions.push(eq(auditLogs.entityType, filters.entityType));
+  if (filters.entityId) conditions.push(eq(auditLogs.entityId, filters.entityId));
+  if (filters.severity) conditions.push(eq(auditLogs.severity, filters.severity));
+  if (filters.from) conditions.push(gte(auditLogs.createdAt, filters.from));
+  if (filters.to) conditions.push(lte(auditLogs.createdAt, filters.to));
+
+  if (filters.search) {
+    const tsQuery = filters.search
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-zA-Z0-9À-ÿ_.-]/g, ""))
+      .filter(Boolean)
+      .join(" & ");
+    if (tsQuery) {
+      conditions.push(
+        sql`${auditLogs.searchVector} @@ to_tsquery('simple', ${tsQuery})`,
+      );
+    }
+  }
+
+  return db
+    .select()
+    .from(auditLogs)
+    .where(and(...conditions))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(maxExport);
+}
+
+export function auditLogsToCsv(
+  rows: Array<Record<string, unknown>>,
+): string {
+  const headers = [
+    "id",
+    "created_at",
+    "actor_type",
+    "actor_agent_id",
+    "actor_user_id",
+    "action",
+    "entity_type",
+    "entity_id",
+    "severity",
+    "ip_address",
+    "changes",
+    "metadata",
+  ];
+
+  const escapeCsv = (val: unknown): string => {
+    if (val == null) return "";
+    const str = typeof val === "object" ? JSON.stringify(val) : String(val);
+    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const lines = [headers.join(",")];
+  for (const row of rows) {
+    lines.push(
+      headers
+        .map((h) => {
+          const camelKey = h.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+          return escapeCsv(row[camelKey]);
+        })
+        .join(","),
+    );
+  }
+  return lines.join("\n");
+}
+
+export async function deleteAuditLogsBefore(organisationId: string, before: Date): Promise<number> {
+  const db = getDatabase();
+  const result = await db
+    .delete(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.organisationId, organisationId),
+        lt(auditLogs.createdAt, before),
+      ),
+    )
+    .returning();
+  return result.length;
 }

@@ -21,11 +21,12 @@ const ENTITY_ROUTE_PATTERNS: Array<{ pattern: RegExp; entityType: string }> = [
 function extractEntityInfo(req: Request): { entityType: string; entityId: string } | null {
   for (const { pattern, entityType } of ENTITY_ROUTE_PATTERNS) {
     if (pattern.test(req.originalUrl)) {
-      const idParam =
+      const raw =
         req.params["missionId"] ??
         req.params["id"] ??
         req.params["agentId"] ??
         req.params["runId"];
+      const idParam = Array.isArray(raw) ? raw[0] : raw;
 
       if (idParam) {
         return { entityType, entityId: idParam };
@@ -75,7 +76,7 @@ export function auditTrail(req: Request, res: Response, next: NextFunction): voi
           entityId,
           changes: req.method === "PATCH" || req.method === "PUT" ? req.body : null,
           metadata: { method: req.method, path: req.originalUrl },
-          ipAddress: req.ip ?? null,
+          ipAddress: (typeof req.ip === "string" ? req.ip : null),
         };
 
         appendAuditLog(entry).catch((err) => {

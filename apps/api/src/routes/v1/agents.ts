@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { eq, and, ilike, sql, count } from "drizzle-orm";
+import { eq, and, ilike, count } from "drizzle-orm";
 import { getDatabase, agents, organisations } from "@orchestrix/db";
 import { authenticate } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validation.js";
@@ -44,7 +44,7 @@ const createAgentSchema = z.object({
   icon: z.string().max(10).nullish(),
   reportsTo: z.string().uuid().nullish(),
   adapterType: z.string().min(1).max(50),
-  adapterConfig: z.record(z.unknown()).optional().default({}),
+  adapterConfig: z.record(z.string(), z.unknown()).optional().default({}),
   modelId: z.string().max(100).nullish(),
   systemPrompt: z.string().nullish(),
   modelParams: modelParamsSchema.optional(),
@@ -59,7 +59,7 @@ const updateAgentSchema = z.object({
   icon: z.string().max(10).nullish(),
   status: agentStatusEnum.optional(),
   reportsTo: z.string().uuid().nullish(),
-  adapterConfig: z.record(z.unknown()).optional(),
+  adapterConfig: z.record(z.string(), z.unknown()).optional(),
   modelId: z.string().max(100).nullish(),
   systemPrompt: z.string().nullish(),
   modelParams: modelParamsSchema.optional(),
@@ -166,7 +166,7 @@ router.get(
 
     const where = and(...conditions);
 
-    const [items, [{ total }]] = await Promise.all([
+    const [items, countResult] = await Promise.all([
       db
         .select()
         .from(agents)
@@ -176,6 +176,7 @@ router.get(
         .offset(offset),
       db.select({ total: count() }).from(agents).where(where),
     ]);
+    const total = countResult[0]?.total ?? 0;
 
     res.json({
       data: items,
@@ -199,7 +200,7 @@ router.get(
     const [agent] = await db
       .select()
       .from(agents)
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .limit(1);
 
     if (!agent) {
@@ -220,7 +221,7 @@ router.patch(
     const [existing] = await db
       .select()
       .from(agents)
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .limit(1);
 
     if (!existing) {
@@ -274,7 +275,7 @@ router.patch(
     const [updated] = await db
       .update(agents)
       .set(updates)
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .returning();
 
     res.json(updated);
@@ -291,7 +292,7 @@ router.delete(
     const [existing] = await db
       .select({ id: agents.id })
       .from(agents)
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .limit(1);
 
     if (!existing) {
@@ -301,9 +302,9 @@ router.delete(
     await db
       .update(agents)
       .set({ reportsTo: null })
-      .where(eq(agents.reportsTo, req.params.id));
+      .where(eq(agents.reportsTo, req.params.id as string));
 
-    await db.delete(agents).where(eq(agents.id, req.params.id));
+    await db.delete(agents).where(eq(agents.id, req.params.id as string));
 
     res.status(204).end();
   },
@@ -319,7 +320,7 @@ router.get(
     const [agent] = await db
       .select()
       .from(agents)
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .limit(1);
 
     if (!agent) {
@@ -370,7 +371,7 @@ router.get(
         status: agents.status,
       })
       .from(agents)
-      .where(eq(agents.reportsTo, req.params.id));
+      .where(eq(agents.reportsTo, req.params.id as string));
 
     res.json({
       agent: {
@@ -395,7 +396,7 @@ router.patch(
     const [agent] = await db
       .select()
       .from(agents)
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .limit(1);
 
     if (!agent) {
@@ -432,7 +433,7 @@ router.patch(
     const [updated] = await db
       .update(agents)
       .set({ reportsTo: req.body.reportsTo, updatedAt: new Date() })
-      .where(eq(agents.id, req.params.id))
+      .where(eq(agents.id, req.params.id as string))
       .returning();
 
     res.json(updated);
