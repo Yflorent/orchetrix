@@ -29,6 +29,12 @@ import {
   verifyState,
   type IntegrationProvider,
 } from "../../services/integrations.js";
+import {
+  discoverChannels,
+  handleInteractiveAction,
+  handleSlashCommand,
+  postBotMessage,
+} from "../../services/bot.js";
 
 const router = Router();
 
@@ -72,6 +78,16 @@ const testChannelBody = z.object({
   body: z.string().optional(),
 });
 const oauthStartQuery = z.object({ returnTo: z.string().url().optional() });
+const discoverParams = z.object({
+  orgId: z.string().uuid(),
+  installId: z.string().uuid(),
+});
+const botPostBody = z.object({
+  text: z.string().min(1).max(4000),
+  blocks: z.array(z.record(z.string(), z.unknown())).optional(),
+  embeds: z.array(z.record(z.string(), z.unknown())).optional(),
+  components: z.array(z.record(z.string(), z.unknown())).optional(),
+});
 
 // ── Authenticated CRUD ──────────────────────────────────────
 
@@ -202,6 +218,54 @@ router.get(
   },
 );
 
+// ── Channel discovery ──────────────────────────────────────
+
+router.get(
+  "/organisations/:orgId/integrations/installs/:installId/channels",
+  authenticate,
+  validate({ params: discoverParams }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const { installId } = discoverParams.parse(req.params);
+    const installs = await listInstalls(req.organisationId!);
+    const install = installs.find((i) => i.id === installId);
+    if (!install) {
+      throw new ApiError(404, "NOT_FOUND", "Install not found");
+    }
+    const channels = await discoverChannels(
+      installId,
+      install.provider as IntegrationProvider,
+    );
+    res.json({ data: channels });
+  },
+);
+
+// ── Bot message posting ────────────────────────────────────
+
+router.post(
+  "/organisations/:orgId/integrations/channels/:channelId/bot-message",
+  authenticate,
+  validate({ params: channelIdParams, body: botPostBody }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const { channelId } = channelIdParams.parse(req.params);
+    const body = botPostBody.parse(req.body);
+    const channel = await getChannel(channelId, req.organisationId!);
+    const messageId = await postBotMessage(
+      req.organisationId!,
+      channel.provider as IntegrationProvider,
+      channelId,
+      body.text,
+      {
+        blocks: body.blocks,
+        embeds: body.embeds,
+        components: body.components,
+      },
+    );
+    res.json({ ok: true, messageId });
+  },
+);
+
 // ── OAuth install flow ──────────────────────────────────────
 
 router.get(
@@ -295,6 +359,56 @@ router.post(
       return;
     }
 
+    if (body["type"] === "block_actions") {
+      const parsed = parseSlackAction(body);
+      if (parsed) {
+        const teamId = (body.team as { id?: string } | undefined)?.id;
+        const orgId = teamId ? await resolveOrgFromExternalId("slack", teamId) : undefined;
+
+        const result = await handleInteractiveAction(parsed, orgId);
+        await recordInteraction({
+          organisationId: orgId,
+          provider: "slack",
+          kind: "action",
+          action: parsed.actionId,
+          externalUserId: parsed.externalUserId,
+          targetType: parsed.targetType,
+          targetId: parsed.targetId,
+          payload: body,
+          responseStatus: result.success ? "ok" : "error",
+          responseMessage: result.text,
+        });
+        res.json({
+          response_type: "ephemeral",
+          replace_original: false,
+          text: result.text,
+        });
+        return;
+      }
+    }
+
+    if (body["command"]) {
+      const command = String(body["command"]);
+      const text = String(body["text"] ?? "");
+      const teamId = String(body["team_id"] ?? "");
+      const orgId = teamId ? await resolveOrgFromExternalId("slack", teamId) : undefined;
+
+      const result = await handleSlashCommand("slack", command, text, orgId);
+      await recordInteraction({
+        organisationId: orgId,
+        provider: "slack",
+        kind: "command",
+        action: command,
+        externalUserId: String(body["user_id"] ?? ""),
+        payload: body,
+      });
+      res.json({
+        response_type: result.responseType ?? "ephemeral",
+        text: result.text,
+      });
+      return;
+    }
+
     const parsed = parseSlackAction(body);
     if (parsed) {
       await recordInteraction({
@@ -306,10 +420,7 @@ router.post(
         targetId: parsed.targetId,
         payload: body,
       });
-      res.json({
-        response_type: "ephemeral",
-        text: `Received ${parsed.actionId}`,
-      });
+      res.json({ response_type: "ephemeral", text: `Received ${parsed.actionId}` });
       return;
     }
 
@@ -347,6 +458,59 @@ router.post(
       return;
     }
 
+    // Component interactions (button clicks)
+    if (body["type"] === 3) {
+      const parsed = parseDiscordAction(body);
+      if (parsed) {
+        const guildId = String(body["guild_id"] ?? "");
+        const orgId = guildId ? await resolveOrgFromExternalId("discord", guildId) : undefined;
+
+        const result = await handleInteractiveAction(parsed, orgId);
+        await recordInteraction({
+          organisationId: orgId,
+          provider: "discord",
+          kind: "action",
+          action: parsed.actionId,
+          externalUserId: parsed.externalUserId,
+          targetType: parsed.targetType,
+          targetId: parsed.targetId,
+          payload: body,
+          responseStatus: result.success ? "ok" : "error",
+          responseMessage: result.text,
+        });
+        res.json({
+          type: 4,
+          data: { content: result.text, flags: 64 },
+        });
+        return;
+      }
+    }
+
+    // Application commands (slash commands)
+    if (body["type"] === 2) {
+      const data = body["data"] as { name?: string; options?: Array<{ value?: string }> } | undefined;
+      const guildId = String(body["guild_id"] ?? "");
+      const orgId = guildId ? await resolveOrgFromExternalId("discord", guildId) : undefined;
+      const command = data?.name ?? "";
+      const args = data?.options?.map((o) => String(o.value ?? "")).join(" ") ?? "";
+
+      const result = await handleSlashCommand("discord", command, args, orgId);
+      const member = body["member"] as { user?: { id?: string } } | undefined;
+      await recordInteraction({
+        organisationId: orgId,
+        provider: "discord",
+        kind: "command",
+        action: command,
+        externalUserId: member?.user?.id,
+        payload: body,
+      });
+      res.json({
+        type: 4,
+        data: { content: result.text, flags: 64 },
+      });
+      return;
+    }
+
     const parsed = parseDiscordAction(body);
     if (parsed) {
       await recordInteraction({
@@ -365,24 +529,37 @@ router.post(
       return;
     }
 
-    if (body["type"] === 2) {
-      const data = body["data"] as { name?: string } | undefined;
-      await recordInteraction({
-        provider: "discord",
-        kind: "command",
-        action: data?.name,
-        payload: body,
-      });
-      res.json({
-        type: 4,
-        data: { content: `Command "${data?.name ?? "?"}" received.`, flags: 64 },
-      });
-      return;
-    }
-
     logger.info({ type: body["type"] }, "[discord] unhandled interaction type");
     res.json({ type: 5 });
   },
 );
+
+// ── Helpers ────────────────────────────────────────────────
+
+async function resolveOrgFromExternalId(
+  provider: string,
+  externalId: string,
+): Promise<string | undefined> {
+  if (!externalId) return undefined;
+  try {
+    const { getDatabase, integrationInstalls } = await import("@orchestrix/db");
+    const { eq, and, isNull } = await import("drizzle-orm");
+    const db = getDatabase();
+    const [row] = await db
+      .select({ organisationId: integrationInstalls.organisationId })
+      .from(integrationInstalls)
+      .where(
+        and(
+          eq(integrationInstalls.provider, provider),
+          eq(integrationInstalls.externalId, externalId),
+          isNull(integrationInstalls.revokedAt),
+        ),
+      )
+      .limit(1);
+    return row?.organisationId;
+  } catch {
+    return undefined;
+  }
+}
 
 export default router;

@@ -193,7 +193,20 @@ export async function dispatchToProvider(
         : buildDiscordPayload(message);
 
     try {
-      const messageId = await postWebhook(channel.webhookUrl, payload);
+      let messageId: string | null;
+      if (channel.webhookUrl) {
+        messageId = await postWebhook(channel.webhookUrl, payload);
+      } else if (channel.installId && channel.externalChannelId) {
+        messageId = await postViaBotToken(
+          channel.installId,
+          channel.externalChannelId,
+          provider,
+          message,
+          payload,
+        );
+      } else {
+        throw new Error("Channel has no webhookUrl and no bot install configured");
+      }
       await db.insert(integrationDeliveries).values({
         organisationId: orgId,
         channelId: channel.id,
@@ -221,6 +234,76 @@ export async function dispatchToProvider(
     }
   }
   return { sent, failed };
+}
+
+async function postViaBotToken(
+  installId: string,
+  externalChannelId: string,
+  provider: IntegrationProvider,
+  message: OutboundMessage,
+  payload: Record<string, unknown>,
+): Promise<string | null> {
+  if (provider === "slack") {
+    const install = await getInstallForBot(installId);
+    if (!install?.accessToken) throw new Error("No bot token available");
+
+    const body: Record<string, unknown> = {
+      channel: externalChannelId,
+      text: message.title,
+      ...payload,
+    };
+    const res = await fetch("https://slack.com/api/chat.postMessage", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        authorization: `Bearer ${install.accessToken}`,
+      },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json()) as { ok: boolean; ts?: string; error?: string };
+    if (!json.ok) throw new Error(`Slack bot post failed: ${json.error ?? "unknown"}`);
+    return json.ts ?? null;
+  }
+
+  const env = getEnv();
+  const token = env.DISCORD_BOT_TOKEN;
+  if (!token) throw new Error("DISCORD_BOT_TOKEN not configured");
+
+  const res = await fetch(
+    `https://discord.com/api/v10/channels/${externalChannelId}/messages`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bot ${token}`,
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Discord bot post failed: HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+  const json = (await res.json()) as { id?: string };
+  return json.id ?? null;
+}
+
+async function getInstallForBot(installId: string) {
+  const db = getDatabase();
+  const [row] = await db
+    .select({
+      accessToken: integrationInstalls.accessToken,
+      provider: integrationInstalls.provider,
+    })
+    .from(integrationInstalls)
+    .where(
+      and(
+        eq(integrationInstalls.id, installId),
+        isNull(integrationInstalls.revokedAt),
+      ),
+    )
+    .limit(1);
+  return row;
 }
 
 async function postWebhook(
