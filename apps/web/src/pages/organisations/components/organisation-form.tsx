@@ -5,6 +5,7 @@ interface OrganisationFormProps {
   templateId: string;
   onSubmit: (data: OrganisationFormData) => void;
   submitting: boolean;
+  disabled?: boolean;
 }
 
 export interface OrganisationFormData {
@@ -26,6 +27,7 @@ export function OrganisationForm({
   templateId,
   onSubmit,
   submitting,
+  disabled = false,
 }: OrganisationFormProps) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -59,7 +61,7 @@ export function OrganisationForm({
     [name, slug, templateId, onSubmit],
   );
 
-  const isValid = name.trim().length > 0 && slug.trim().length > 0;
+  const isValid = !disabled && name.trim().length > 0 && slug.trim().length > 0;
 
   return (
     <motion.form
@@ -85,7 +87,8 @@ export function OrganisationForm({
           required
           minLength={1}
           maxLength={255}
-          className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)]"
+          disabled={disabled}
+          className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)] disabled:opacity-50"
         />
       </div>
 
@@ -110,7 +113,8 @@ export function OrganisationForm({
             minLength={1}
             maxLength={63}
             pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-            className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)]"
+            disabled={disabled}
+            className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)] disabled:opacity-50"
           />
         </div>
       </div>
@@ -118,7 +122,7 @@ export function OrganisationForm({
       <motion.button
         type="submit"
         disabled={!isValid || submitting}
-        className="inline-flex items-center justify-center gap-2 rounded-lg font-medium h-11 px-6 text-sm bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:pointer-events-none transition-colors mt-2"
+        className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium h-11 px-6 text-sm text-white disabled:opacity-50 disabled:pointer-events-none transition-colors mt-2 ${isValid && !submitting ? "bg-primary-600 hover:bg-primary-700" : "bg-gray-400"}`}
         whileHover={isValid && !submitting ? { scale: 1.02 } : {}}
         whileTap={isValid && !submitting ? { scale: 0.98 } : {}}
       >

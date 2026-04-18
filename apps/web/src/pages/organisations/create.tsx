@@ -107,41 +107,37 @@ export function CreateOrganisationPage() {
           )}
         </AnimatePresence>
 
-        <AnimatePresence>
-          {selectedTemplate && (
-            <motion.section
-              key="form"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.3, delay: 0.1 }}
-            >
-              <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-4">
-                2. Configurer l&apos;organisation
-              </h2>
-              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-                {error && (
-                  <motion.div
-                    className="mb-4 p-3 rounded-lg text-sm"
-                    style={{
-                      backgroundColor: "var(--color-bg-tertiary)",
-                      color: "#dc2626",
-                    }}
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                  >
-                    {error}
-                  </motion.div>
-                )}
-                <OrganisationForm
-                  templateId={selectedTemplate.id}
-                  onSubmit={handleSubmit}
-                  submitting={submitting}
-                />
-              </div>
-            </motion.section>
-          )}
-        </AnimatePresence>
+        <section>
+          <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-4">
+            2. Configurer l&apos;organisation
+          </h2>
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            {error && (
+              <motion.div
+                className="mb-4 p-3 rounded-lg text-sm"
+                style={{
+                  backgroundColor: "var(--color-bg-tertiary)",
+                  color: "#dc2626",
+                }}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                {error}
+              </motion.div>
+            )}
+            {!selectedTemplate && (
+              <p className="text-sm text-[var(--color-text-tertiary)] mb-4">
+                Veuillez d&apos;abord choisir un template ci-dessus.
+              </p>
+            )}
+            <OrganisationForm
+              templateId={selectedTemplate?.id ?? ""}
+              onSubmit={handleSubmit}
+              submitting={submitting}
+              disabled={!selectedTemplate}
+            />
+          </div>
+        </section>
       </motion.div>
     </div>
   );
