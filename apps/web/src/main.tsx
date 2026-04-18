@@ -1,69 +1,125 @@
-import { StrictMode } from "react";
+import { StrictMode, lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route } from "react-router";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
 import "./styles.css";
+import { UpdatePrompt, InstallBanner } from "./pwa.js";
+import { ThemeProvider } from "@orchestrix/ui";
 import { AppLayout } from "./layouts/app-layout.js";
-import { CreateOrganisationPage } from "./pages/organisations/create.js";
-import { OrgChartPage } from "./pages/organisations/orgchart.js";
-import { AgentDetailPage } from "./pages/agents/agent-detail.js";
-import { MissionsListPage } from "./pages/missions/missions-list.js";
-import { MissionBoardPage } from "./pages/missions/board.js";
-import { MissionTimelinePage } from "./pages/missions/timeline.js";
-import { MissionDetailPage } from "./pages/missions/mission-detail.js";
-import { DashboardPage } from "./pages/dashboard/dashboard.js";
-import { AnalyticsDashboardPage } from "./pages/dashboard/analytics.js";
-import { ActivityHeatmapPage } from "./pages/activity/activity-heatmap-page.js";
-import { DependencyGraphPage } from "./pages/missions/dependency-graph.js";
-import { WorkflowPage } from "./pages/workflow/workflow.js";
-import { NotificationCenterPage } from "./pages/notifications/notification-center.js";
-import { GovernancePanelPage } from "./pages/governance/governance-panel.js";
-import { KnowledgeExplorerPage } from "./pages/knowledge/explorer.js";
-import { KnowledgeDetailPage } from "./pages/knowledge/detail.js";
-import { StorePage } from "./pages/store/store.js";
-import { InstalledPage } from "./pages/store/installed.js";
+import { prefetchCriticalRoutes } from "./prefetch.js";
+import { queryClient } from "./lib/api.js";
+
+const DashboardPage = lazy(() => import("./pages/dashboard/dashboard.js").then(m => ({ default: m.DashboardPage })));
+const AnalyticsDashboardPage = lazy(() => import("./pages/dashboard/analytics.js").then(m => ({ default: m.AnalyticsDashboardPage })));
+const CreateOrganisationPage = lazy(() => import("./pages/organisations/create.js").then(m => ({ default: m.CreateOrganisationPage })));
+const OrgChartPage = lazy(() => import("./pages/organisations/orgchart.js").then(m => ({ default: m.OrgChartPage })));
+const AgentDetailPage = lazy(() => import("./pages/agents/agent-detail.js").then(m => ({ default: m.AgentDetailPage })));
+const MissionsListPage = lazy(() => import("./pages/missions/missions-list.js").then(m => ({ default: m.MissionsListPage })));
+const MissionBoardPage = lazy(() => import("./pages/missions/board.js").then(m => ({ default: m.MissionBoardPage })));
+const MissionTimelinePage = lazy(() => import("./pages/missions/timeline.js").then(m => ({ default: m.MissionTimelinePage })));
+const MissionDetailPage = lazy(() => import("./pages/missions/mission-detail.js").then(m => ({ default: m.MissionDetailPage })));
+const DependencyGraphPage = lazy(() => import("./pages/missions/dependency-graph.js").then(m => ({ default: m.DependencyGraphPage })));
+const ActivityHeatmapPage = lazy(() => import("./pages/activity/activity-heatmap-page.js").then(m => ({ default: m.ActivityHeatmapPage })));
+const WorkflowPage = lazy(() => import("./pages/workflow/workflow.js").then(m => ({ default: m.WorkflowPage })));
+const NotificationCenterPage = lazy(() => import("./pages/notifications/notification-center.js").then(m => ({ default: m.NotificationCenterPage })));
+const GovernancePanelPage = lazy(() => import("./pages/governance/governance-panel.js").then(m => ({ default: m.GovernancePanelPage })));
+const KnowledgeExplorerPage = lazy(() => import("./pages/knowledge/explorer.js").then(m => ({ default: m.KnowledgeExplorerPage })));
+const KnowledgeDetailPage = lazy(() => import("./pages/knowledge/detail.js").then(m => ({ default: m.KnowledgeDetailPage })));
+const StorePage = lazy(() => import("./pages/store/store.js").then(m => ({ default: m.StorePage })));
+const InstalledPage = lazy(() => import("./pages/store/installed.js").then(m => ({ default: m.InstalledPage })));
+const SimulationConsolePage = lazy(() => import("./pages/simulation/simulation-console.js").then(m => ({ default: m.SimulationConsolePage })));
+const AgentStudioPage = lazy(() => import("./pages/agents/agent-studio/agent-studio.js").then(m => ({ default: m.AgentStudioPage })));
+const SettingsPage = lazy(() => import("./pages/settings/settings.js").then(m => ({ default: m.SettingsPage })));
+
+function PageLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 border-2 border-[var(--color-border-focus)] border-t-transparent rounded-full animate-spin" />
+        <span className="text-sm text-[var(--color-text-secondary)]">Chargement…</span>
+      </div>
+    </div>
+  );
+}
+
+function PrefetchTrigger() {
+  useEffect(() => { prefetchCriticalRoutes(); }, []);
+  return null;
+}
+
+function RootRedirect() {
+  const [target, setTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/v1/organisations")
+      .then((r) => r.ok ? r.json() : Promise.reject(r))
+      .then((data) => {
+        const orgs = Array.isArray(data) ? data : data?.data ?? [];
+        setTarget(orgs.length > 0 ? "/dashboard" : "/organisations/new");
+      })
+      .catch(() => setTarget("/organisations/new"));
+  }, []);
+
+  if (!target) return <PageLoader />;
+  return <Navigate to={target} replace />;
+}
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
 
 createRoot(root).render(
   <StrictMode>
+    <QueryClientProvider client={queryClient}>
+    <ThemeProvider defaultTheme="system">
     <BrowserRouter>
       <Routes>
         <Route element={<AppLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/dashboard/analytics" element={<AnalyticsDashboardPage />} />
+          <Route path="/dashboard" element={<Suspense fallback={<PageLoader />}><DashboardPage /></Suspense>} />
+          <Route path="/dashboard/analytics" element={<Suspense fallback={<PageLoader />}><AnalyticsDashboardPage /></Suspense>} />
           <Route
             path="/organisations/new"
-            element={<CreateOrganisationPage />}
+            element={<Suspense fallback={<PageLoader />}><CreateOrganisationPage /></Suspense>}
           />
           <Route
             path="/organisations/orgchart"
-            element={<OrgChartPage />}
+            element={<Suspense fallback={<PageLoader />}><OrgChartPage /></Suspense>}
           />
-          <Route path="/agents/:id" element={<AgentDetailPage />} />
-          <Route path="/missions/list" element={<MissionsListPage />} />
-          <Route path="/missions/board" element={<MissionBoardPage />} />
-          <Route path="/missions/timeline" element={<MissionTimelinePage />} />
-          <Route path="/missions/dependency-graph" element={<DependencyGraphPage />} />
-          <Route path="/missions/:id" element={<MissionDetailPage />} />
-          <Route path="/workflow" element={<WorkflowPage />} />
-          <Route path="/activity/heatmap" element={<ActivityHeatmapPage />} />
-          <Route path="/notifications" element={<NotificationCenterPage />} />
-          <Route path="/governance" element={<GovernancePanelPage />} />
-          <Route path="/knowledge/explorer" element={<KnowledgeExplorerPage />} />
-          <Route path="/knowledge/:id" element={<KnowledgeDetailPage />} />
-          <Route path="/store" element={<StorePage />} />
-          <Route path="/store/installed" element={<InstalledPage />} />
+          <Route path="/agents/studio" element={<Suspense fallback={<PageLoader />}><AgentStudioPage /></Suspense>} />
+          <Route path="/agents/:id" element={<Suspense fallback={<PageLoader />}><AgentDetailPage /></Suspense>} />
+          <Route path="/missions/list" element={<Suspense fallback={<PageLoader />}><MissionsListPage /></Suspense>} />
+          <Route path="/missions/board" element={<Suspense fallback={<PageLoader />}><MissionBoardPage /></Suspense>} />
+          <Route path="/missions/timeline" element={<Suspense fallback={<PageLoader />}><MissionTimelinePage /></Suspense>} />
+          <Route path="/missions/dependency-graph" element={<Suspense fallback={<PageLoader />}><DependencyGraphPage /></Suspense>} />
+          <Route path="/missions/:id" element={<Suspense fallback={<PageLoader />}><MissionDetailPage /></Suspense>} />
+          <Route path="/workflow" element={<Suspense fallback={<PageLoader />}><WorkflowPage /></Suspense>} />
+          <Route path="/activity/heatmap" element={<Suspense fallback={<PageLoader />}><ActivityHeatmapPage /></Suspense>} />
+          <Route path="/notifications" element={<Suspense fallback={<PageLoader />}><NotificationCenterPage /></Suspense>} />
+          <Route path="/governance" element={<Suspense fallback={<PageLoader />}><GovernancePanelPage /></Suspense>} />
+          <Route path="/knowledge/explorer" element={<Suspense fallback={<PageLoader />}><KnowledgeExplorerPage /></Suspense>} />
+          <Route path="/knowledge/:id" element={<Suspense fallback={<PageLoader />}><KnowledgeDetailPage /></Suspense>} />
+          <Route path="/store" element={<Suspense fallback={<PageLoader />}><StorePage /></Suspense>} />
+          <Route path="/store/installed" element={<Suspense fallback={<PageLoader />}><InstalledPage /></Suspense>} />
+          <Route path="/simulation" element={<Suspense fallback={<PageLoader />}><SimulationConsolePage /></Suspense>} />
+          <Route path="/settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
+          <Route index element={<RootRedirect />} />
           <Route
             path="*"
             element={
-              <div className="flex items-center justify-center min-h-screen text-[var(--color-text-secondary)]">
-                Orchestrix
+              <div className="flex items-center justify-center min-h-[60vh] text-[var(--color-text-secondary)]">
+                <div className="text-center">
+                  <h1 className="text-2xl font-semibold mb-2">404</h1>
+                  <p>Page non trouvée</p>
+                </div>
               </div>
             }
           />
         </Route>
       </Routes>
     </BrowserRouter>
+    </ThemeProvider>
+    </QueryClientProvider>
+    <PrefetchTrigger />
+    <UpdatePrompt />
+    <InstallBanner />
   </StrictMode>,
 );
