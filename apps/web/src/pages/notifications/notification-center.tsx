@@ -10,7 +10,7 @@ import {
   type NotificationChannel,
   type NotificationItem,
   type NotificationSeverity,
-} from "./mock-notifications-data.js";
+} from "./types.js";
 
 type ReadFilter = "all" | "unread" | "read";
 

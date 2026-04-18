@@ -1,215 +1,82 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { Link } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { GanttTimeline } from "@orchestrix/ui/gantt-timeline";
 import type { GanttMission } from "@orchestrix/shared";
 import { pageTransition } from "@orchestrix/ui/animations";
+import { apiFetch } from "../../lib/api.js";
 
-const today = new Date();
-function daysFromNow(n: number): string {
-  const d = new Date(today);
-  d.setDate(d.getDate() + n);
-  const iso = d.toISOString();
-  return iso.slice(0, iso.indexOf("T"));
+interface MissionListResponse {
+  data: Array<{
+    id: string;
+    identifier: string;
+    title: string;
+    status: string;
+    priority: string;
+    assigneeAgentId: string | null;
+    parentId: string | null;
+    objectifId: string | null;
+    projectId: string | null;
+    dueDate: string | null;
+    createdAt: string;
+  }>;
 }
 
-const MOCK_MISSIONS: GanttMission[] = [
-  {
-    id: "m1",
-    identifier: "ORC-101",
-    title: "Definir architecture microservices",
-    status: "done",
-    priority: "critical",
-    startDate: daysFromNow(-14),
-    dueDate: daysFromNow(-7),
-    completedAt: daysFromNow(-7),
-    assigneeAgentId: "a1",
-    assigneeAgent: { id: "a1", name: "Architecte IA", icon: null },
-    objectifId: "o1",
-    objectifTitle: "Infrastructure v2",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [],
-  },
-  {
-    id: "m2",
-    identifier: "ORC-102",
-    title: "Setup CI/CD pipeline",
-    status: "done",
-    priority: "high",
-    startDate: daysFromNow(-14),
-    dueDate: daysFromNow(-5),
-    completedAt: daysFromNow(-5),
-    assigneeAgentId: "a2",
-    assigneeAgent: { id: "a2", name: "DevOps Agent", icon: null },
-    objectifId: "o1",
-    objectifTitle: "Infrastructure v2",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [],
-  },
-  {
-    id: "m3",
-    identifier: "ORC-103",
-    title: "Implementer API missions",
-    status: "in_progress",
-    priority: "critical",
-    startDate: daysFromNow(-5),
-    dueDate: daysFromNow(3),
-    completedAt: null,
-    assigneeAgentId: "a3",
-    assigneeAgent: { id: "a3", name: "Backend Lead", icon: null },
-    objectifId: "o2",
-    objectifTitle: "Sprint 2 - Missions",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [{ id: "d1", missionId: "m3", dependsOnId: "m1", type: "finish_to_start" }],
-  },
-  {
-    id: "m4",
-    identifier: "ORC-104",
-    title: "Design systeme de dependances",
-    status: "in_progress",
-    priority: "high",
-    startDate: daysFromNow(-3),
-    dueDate: daysFromNow(2),
-    completedAt: null,
-    assigneeAgentId: "a1",
-    assigneeAgent: { id: "a1", name: "Architecte IA", icon: null },
-    objectifId: "o2",
-    objectifTitle: "Sprint 2 - Missions",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [{ id: "d2", missionId: "m4", dependsOnId: "m1", type: "finish_to_start" }],
-  },
-  {
-    id: "m5",
-    identifier: "ORC-105",
-    title: "Timeline Gantt UI",
-    status: "in_progress",
-    priority: "critical",
-    startDate: daysFromNow(-1),
-    dueDate: daysFromNow(5),
-    completedAt: null,
-    assigneeAgentId: "a4",
-    assigneeAgent: { id: "a4", name: "Frontend Lead", icon: null },
-    objectifId: "o2",
-    objectifTitle: "Sprint 2 - Missions",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [
-      { id: "d3", missionId: "m5", dependsOnId: "m3", type: "finish_to_start" },
-      { id: "d4", missionId: "m5", dependsOnId: "m4", type: "finish_to_start" },
-    ],
-  },
-  {
-    id: "m6",
-    identifier: "ORC-106",
-    title: "Tests integration API",
-    status: "todo",
-    priority: "high",
-    startDate: daysFromNow(3),
-    dueDate: daysFromNow(7),
-    completedAt: null,
-    assigneeAgentId: "a5",
-    assigneeAgent: { id: "a5", name: "QA Agent", icon: null },
-    objectifId: "o2",
-    objectifTitle: "Sprint 2 - Missions",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [{ id: "d5", missionId: "m6", dependsOnId: "m3", type: "finish_to_start" }],
-  },
-  {
-    id: "m7",
-    identifier: "ORC-107",
-    title: "Dashboard metriques agents",
-    status: "todo",
-    priority: "medium",
-    startDate: daysFromNow(5),
-    dueDate: daysFromNow(12),
-    completedAt: null,
-    assigneeAgentId: "a4",
-    assigneeAgent: { id: "a4", name: "Frontend Lead", icon: null },
-    objectifId: "o3",
-    objectifTitle: "Observabilite",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [{ id: "d6", missionId: "m7", dependsOnId: "m5", type: "finish_to_start" }],
-  },
-  {
-    id: "m8",
-    identifier: "ORC-108",
-    title: "Documentation API publique",
-    status: "backlog",
-    priority: "medium",
-    startDate: daysFromNow(7),
-    dueDate: daysFromNow(14),
-    completedAt: null,
-    assigneeAgentId: "a3",
-    assigneeAgent: { id: "a3", name: "Backend Lead", icon: null },
-    objectifId: "o3",
-    objectifTitle: "Observabilite",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [{ id: "d7", missionId: "m8", dependsOnId: "m6", type: "finish_to_start" }],
-  },
-  {
-    id: "m9",
-    identifier: "ORC-109",
-    title: "Systeme de notifications",
-    status: "todo",
-    priority: "low",
-    startDate: daysFromNow(8),
-    dueDate: daysFromNow(15),
-    completedAt: null,
-    assigneeAgentId: "a2",
-    assigneeAgent: { id: "a2", name: "DevOps Agent", icon: null },
-    objectifId: "o1",
-    objectifTitle: "Infrastructure v2",
-    projectId: "p2",
-    projectTitle: "Orchestrix Infra",
-    parentId: null,
-    dependencies: [{ id: "d8", missionId: "m9", dependsOnId: "m2", type: "finish_to_start" }],
-  },
-  {
-    id: "m10",
-    identifier: "ORC-110",
-    title: "Release v2.0",
-    status: "backlog",
-    priority: "critical",
-    startDate: daysFromNow(14),
-    dueDate: daysFromNow(16),
-    completedAt: null,
-    assigneeAgentId: null,
-    assigneeAgent: null,
-    objectifId: "o2",
-    objectifTitle: "Sprint 2 - Missions",
-    projectId: "p1",
-    projectTitle: "Orchestrix Core",
-    parentId: null,
-    dependencies: [
-      { id: "d9", missionId: "m10", dependsOnId: "m7", type: "finish_to_start" },
-      { id: "d10", missionId: "m10", dependsOnId: "m8", type: "finish_to_start" },
-    ],
-  },
-];
+interface WorkflowResponse {
+  agents: { id: string; name: string; icon: string | null }[];
+  projects: { id: string; name: string }[];
+  objectifs: { id: string; title: string }[];
+}
+
+function useTimelineMissions() {
+  return useQuery({
+    queryKey: ["timeline-missions"],
+    queryFn: async (): Promise<GanttMission[]> => {
+      const [missionsRes, workflow] = await Promise.all([
+        apiFetch<MissionListResponse>("/api/v1/organisations/default/missions?limit=100"),
+        apiFetch<WorkflowResponse>("/api/v1/organisations/default/workflow"),
+      ]);
+      const agentMap = new Map(
+        workflow.agents.map((a) => [a.id, { id: a.id, name: a.name, icon: a.icon }]),
+      );
+      const projectMap = new Map(workflow.projects.map((p) => [p.id, p.name]));
+      const objectifMap = new Map(workflow.objectifs.map((o) => [o.id, o.title]));
+
+      return missionsRes.data.map((m) => ({
+        id: m.id,
+        identifier: m.identifier,
+        title: m.title,
+        status: m.status as GanttMission["status"],
+        priority: m.priority as GanttMission["priority"],
+        startDate: m.createdAt.slice(0, 10),
+        dueDate: m.dueDate ?? m.createdAt.slice(0, 10),
+        completedAt: m.status === "done" ? m.dueDate : null,
+        assigneeAgentId: m.assigneeAgentId,
+        assigneeAgent: m.assigneeAgentId ? agentMap.get(m.assigneeAgentId) ?? null : null,
+        objectifId: m.objectifId,
+        objectifTitle: m.objectifId ? objectifMap.get(m.objectifId) ?? null : null,
+        projectId: m.projectId,
+        projectTitle: m.projectId ? projectMap.get(m.projectId) ?? null : null,
+        parentId: m.parentId,
+        dependencies: [],
+      }));
+    },
+  });
+}
 
 export function MissionTimelinePage() {
-  const [missions, setMissions] = useState<GanttMission[]>(MOCK_MISSIONS);
+  const { data: fetchedMissions = [] } = useTimelineMissions();
+  const [localOverrides, setLocalOverrides] = useState<Map<string, { startDate: string; dueDate: string }>>(new Map());
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const missions = useMemo(() => fetchedMissions.map((m) => {
+    const override = localOverrides.get(m.id);
+    return override ? { ...m, ...override } : m;
+  }), [fetchedMissions, localOverrides]);
+
   const handleDateChange = useCallback((id: string, startDate: string, dueDate: string) => {
-    setMissions((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, startDate, dueDate } : m))
-    );
+    setLocalOverrides((prev) => new Map(prev).set(id, { startDate, dueDate }));
   }, []);
 
   const selected = missions.find((m) => m.id === selectedId);

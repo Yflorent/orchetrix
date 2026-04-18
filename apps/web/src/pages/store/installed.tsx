@@ -17,7 +17,7 @@ import {
   PRICING_LABELS,
   PRICING_COLORS,
   type InstalledCapability,
-} from "./mock-data.js";
+} from "./types.js";
 
 const STATUS_CONFIG: Record<InstalledCapability["status"], { label: string; color: string }> = {
   active: { label: "Active", color: "bg-emerald-100 text-emerald-800" },

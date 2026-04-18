@@ -1,73 +1,47 @@
 import { useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
 import { MissionDependencyGraph, type GraphMission } from "@orchestrix/ui/mission-dependency-graph";
-import type { MissionStatus, MissionPriority, DependencyType } from "@orchestrix/shared";
+import { fadeIn } from "@orchestrix/ui";
+import type { MissionStatus } from "@orchestrix/shared";
+import { apiFetch } from "../../lib/api.js";
 
-const agents = [
-  { id: "a1", name: "Claude Dev", icon: null },
-  { id: "a2", name: "Sophie QA", icon: null },
-  { id: "a3", name: "Alex Design", icon: null },
-  { id: "a4", name: "Karim Backend", icon: null },
-  { id: "a5", name: "Nina Ops", icon: null },
-];
-
-function pick<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)] as T;
+interface WorkflowResponse {
+  agents: { id: string; name: string; icon: string | null }[];
+  missions: {
+    id: string;
+    identifier: string;
+    title: string;
+    status: MissionStatus;
+    priority: string;
+    assigneeAgentId: string | null;
+    parentId: string | null;
+  }[];
 }
 
-function generateMockGraphMissions(): GraphMission[] {
-  const priorities: MissionPriority[] = ["critical", "high", "medium", "low"];
-
-  const missionDefs: { id: string; identifier: string; title: string; status: MissionStatus; deps: string[] }[] = [
-    { id: "m1", identifier: "ORC-001", title: "Configurer l'infrastructure cloud", status: "done", deps: [] },
-    { id: "m2", identifier: "ORC-002", title: "Definir le schema de base de donnees", status: "done", deps: [] },
-    { id: "m3", identifier: "ORC-003", title: "Creer le systeme d'authentification", status: "done", deps: ["m1"] },
-    { id: "m4", identifier: "ORC-004", title: "Implementer l'API REST de base", status: "in_progress", deps: ["m2", "m3"] },
-    { id: "m5", identifier: "ORC-005", title: "Concevoir le design system UI", status: "done", deps: [] },
-    { id: "m6", identifier: "ORC-006", title: "Creer les composants de base", status: "in_progress", deps: ["m5"] },
-    { id: "m7", identifier: "ORC-007", title: "Implementer le tableau de bord", status: "todo", deps: ["m4", "m6"] },
-    { id: "m8", identifier: "ORC-008", title: "Ajouter le systeme de notifications", status: "todo", deps: ["m4"] },
-    { id: "m9", identifier: "ORC-009", title: "Creer le module de rapports", status: "blocked", deps: ["m4"] },
-    { id: "m10", identifier: "ORC-010", title: "Tests d'integration E2E", status: "todo", deps: ["m7", "m8"] },
-    { id: "m11", identifier: "ORC-011", title: "Optimisation des performances", status: "backlog", deps: ["m7"] },
-    { id: "m12", identifier: "ORC-012", title: "Configuration CI/CD pipeline", status: "in_progress", deps: ["m1"] },
-    { id: "m13", identifier: "ORC-013", title: "Deploiement staging", status: "todo", deps: ["m10", "m12"] },
-    { id: "m14", identifier: "ORC-014", title: "Revue de securite", status: "backlog", deps: ["m3", "m4"] },
-    { id: "m15", identifier: "ORC-015", title: "Documentation API", status: "todo", deps: ["m4"] },
-    { id: "m16", identifier: "ORC-016", title: "Migration donnees legacy", status: "in_progress", deps: ["m2"] },
-    { id: "m17", identifier: "ORC-017", title: "Importer les utilisateurs existants", status: "blocked", deps: ["m16", "m3"] },
-    { id: "m18", identifier: "ORC-018", title: "Systeme de cache Redis", status: "todo", deps: ["m4"] },
-    { id: "m19", identifier: "ORC-019", title: "Monitoring et alertes", status: "backlog", deps: ["m12", "m1"] },
-    { id: "m20", identifier: "ORC-020", title: "Deploiement production", status: "backlog", deps: ["m13", "m14", "m19"] },
-    { id: "m21", identifier: "ORC-021", title: "Recherche full-text", status: "todo", deps: ["m2", "m18"] },
-    { id: "m22", identifier: "ORC-022", title: "Export CSV/PDF", status: "backlog", deps: ["m9"] },
-    { id: "m23", identifier: "ORC-023", title: "Gestion des permissions RBAC", status: "in_review", deps: ["m3"] },
-    { id: "m24", identifier: "ORC-024", title: "Interface administration", status: "todo", deps: ["m23", "m6"] },
-    { id: "m25", identifier: "ORC-025", title: "Webhooks sortants", status: "backlog", deps: ["m4", "m8"] },
-    { id: "m26", identifier: "ORC-026", title: "Multi-tenant isolation", status: "todo", deps: ["m3", "m2"] },
-    { id: "m27", identifier: "ORC-027", title: "Load testing", status: "backlog", deps: ["m13", "m18"] },
-    { id: "m28", identifier: "ORC-028", title: "Backup automatique", status: "todo", deps: ["m2", "m1"] },
-    { id: "m29", identifier: "ORC-029", title: "Internationalisation i18n", status: "backlog", deps: ["m6"] },
-    { id: "m30", identifier: "ORC-030", title: "Formation equipe et documentation", status: "backlog", deps: ["m15", "m20"] },
-  ];
-
-  const depTypes: DependencyType[] = ["finish_to_start", "start_to_start", "finish_to_finish"];
-
-  return missionDefs.map((def) => ({
-    id: def.id,
-    identifier: def.identifier,
-    title: def.title,
-    status: def.status,
-    priority: pick(priorities),
-    assigneeAgent: Math.random() > 0.15 ? pick(agents) : null,
-    parentId: null,
-    dependencies: def.deps.map((depId) => ({
-      id: crypto.randomUUID(),
-      missionId: def.id,
-      dependsOnId: depId,
-      type: def.deps.indexOf(depId) === 0 ? "finish_to_start" as DependencyType : pick(depTypes),
-    })),
-  }));
+function useGraphMissions() {
+  return useQuery({
+    queryKey: ["dependency-graph"],
+    queryFn: async (): Promise<GraphMission[]> => {
+      const workflow = await apiFetch<WorkflowResponse>(
+        "/api/v1/organisations/default/workflow",
+      );
+      const agentMap = new Map(
+        workflow.agents.map((a) => [a.id, { id: a.id, name: a.name, icon: a.icon }]),
+      );
+      return workflow.missions.map((m) => ({
+        id: m.id,
+        identifier: m.identifier,
+        title: m.title,
+        status: m.status,
+        priority: m.priority as GraphMission["priority"],
+        assigneeAgent: m.assigneeAgentId ? agentMap.get(m.assigneeAgentId) ?? null : null,
+        parentId: m.parentId,
+        dependencies: [],
+      }));
+    },
+  });
 }
 
 const STATUS_FILTER_OPTIONS: { value: MissionStatus; label: string; color: string }[] = [
@@ -81,7 +55,7 @@ const STATUS_FILTER_OPTIONS: { value: MissionStatus; label: string; color: strin
 
 export function DependencyGraphPage() {
   const navigate = useNavigate();
-  const [missions] = useState(() => generateMockGraphMissions());
+  const { data: missions = [] } = useGraphMissions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<Set<MissionStatus>>(new Set());
 
@@ -110,7 +84,7 @@ export function DependencyGraphPage() {
   );
 
   return (
-    <div className="flex flex-col h-screen bg-[var(--color-bg-primary)]">
+    <motion.div className="flex flex-col h-screen bg-[var(--color-bg-primary)]" {...fadeIn}>
       <div className="border-b border-[var(--color-border)] px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
@@ -182,8 +156,15 @@ export function DependencyGraphPage() {
           />
         </div>
 
+        <AnimatePresence>
         {selectedMission && (
-          <div className="w-72 border-l border-[var(--color-border)] bg-[var(--color-bg-primary)] p-4 overflow-y-auto">
+          <motion.div
+            key="detail-panel"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 288, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="border-l border-[var(--color-border)] bg-[var(--color-bg-primary)] p-4 overflow-y-auto overflow-x-hidden">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-[var(--color-text-tertiary)] uppercase tracking-wider">
                 {selectedMission.identifier}
@@ -255,9 +236,10 @@ export function DependencyGraphPage() {
                 Voir le detail
               </button>
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
-    </div>
+    </motion.div>
   );
 }

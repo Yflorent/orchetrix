@@ -3,7 +3,7 @@ import {
   CATEGORY_LABELS,
   CATEGORY_ICONS,
   type CapabilityCategory,
-} from "../mock-data.js";
+} from "../types.js";
 
 const ALL_CATEGORIES: CapabilityCategory[] = [
   "development", "testing", "devops", "security", "data",

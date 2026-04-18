@@ -20,7 +20,7 @@ import {
   type CapabilityCategory,
   type PricingModel,
   type MarketplaceListingItem,
-} from "./mock-data.js";
+} from "./types.js";
 
 type ViewMode = "grid" | "list";
 type SortOption = StoreSortField["field"];

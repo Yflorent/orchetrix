@@ -124,7 +124,7 @@ export function AgentDetailPage() {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                 <CapabilitiesList capabilities={agent.capabilities} />
-                <ActivitySparkline />
+                <ActivitySparkline agentId={id} />
               </div>
 
               <div className="mb-8">

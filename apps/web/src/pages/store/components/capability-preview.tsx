@@ -8,7 +8,7 @@ import {
   PRICING_LABELS,
   PRICING_COLORS,
   type MarketplaceListingItem,
-} from "../mock-data.js";
+} from "../types.js";
 
 interface CapabilityPreviewProps {
   listing: MarketplaceListingItem | null;
