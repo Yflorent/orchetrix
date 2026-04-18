@@ -15,6 +15,7 @@ import { useCollab } from "./use-collab.js";
 import { PresenceBar } from "./components/presence-bar.js";
 import { CollabEditor } from "./components/collab-editor.js";
 import { CollabChatPanel } from "./components/collab-chat-panel.js";
+import { CollabHistoryPanel } from "./components/collab-history-panel.js";
 
 function parseJwtPayload(token: string): { sub: string; name?: string } | null {
   try {
@@ -586,13 +587,14 @@ export function MissionDetailPage() {
 
   const [collabMode, setCollabMode] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const token = typeof window !== "undefined" ? localStorage.getItem("orchestrix_token") : null;
   const jwtPayload = token ? parseJwtPayload(token) : null;
   const currentUserId = jwtPayload?.sub ?? null;
   const userName = jwtPayload?.name ?? "Utilisateur";
 
-  const { doc, connected, presences, chatMessages, sendChatMessage } = useCollab({
+  const { doc, connected, presences, chatMessages, changeHistory, clientId: collabClientId, sendChatMessage, updateCursor, updateActivity } = useCollab({
     missionId: collabMode ? id : undefined,
     token,
     userName,
@@ -693,7 +695,14 @@ export function MissionDetailPage() {
 
               {/* Description Editor */}
               {collabMode && doc ? (
-                <CollabEditor doc={doc} editable />
+                <CollabEditor
+                  doc={doc}
+                  editable
+                  presences={presences}
+                  selfClientId={collabClientId}
+                  onCursorUpdate={updateCursor}
+                  onActivity={() => updateActivity("active")}
+                />
               ) : (
                 <DescriptionEditor content={mission.description} onSave={handleDescriptionSave} />
               )}
@@ -725,13 +734,20 @@ export function MissionDetailPage() {
       )}
 
       {collabMode && (
-        <CollabChatPanel
-          messages={chatMessages}
-          currentUserId={currentUserId}
-          onSend={sendChatMessage}
-          open={chatOpen}
-          onToggle={() => setChatOpen(!chatOpen)}
-        />
+        <>
+          <CollabChatPanel
+            messages={chatMessages}
+            currentUserId={currentUserId}
+            onSend={sendChatMessage}
+            open={chatOpen}
+            onToggle={() => setChatOpen(!chatOpen)}
+          />
+          <CollabHistoryPanel
+            entries={changeHistory}
+            open={historyOpen}
+            onToggle={() => setHistoryOpen(!historyOpen)}
+          />
+        </>
       )}
     </div>
   );

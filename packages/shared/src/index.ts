@@ -21,6 +21,8 @@ export type {
   AdapterType,
   PulseTrigger,
   MissionContext,
+  KnowledgeContextChunk,
+  KnowledgeContext,
   PulseContext,
   PulseResult,
   AdapterConfig,
@@ -29,6 +31,10 @@ export type {
   GeminiAdapterConfig,
   HttpAdapterConfig,
   AdapterHealthStatus,
+  SimulationConfig,
+  SimulationCapturedCall,
+  SimulationResult,
+  SimulationDiff,
 } from "./types/adapter.js";
 
 export {
@@ -48,3 +54,13 @@ export {
   type GanttGroupBy,
   type BoardSwimlane,
 } from "./types/mission.js";
+
+export type {
+  CursorPosition,
+  ActivityState,
+  CollabPresence,
+  CollabChatMessage,
+  CollabChangeEntry,
+  CollabServerEvent,
+  CollabClientEvent,
+} from "./types/collab.js";
