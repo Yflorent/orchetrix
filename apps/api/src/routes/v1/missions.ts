@@ -27,6 +27,12 @@ import {
   getCommentAuthorNames,
   searchMentionables,
 } from "../../services/comments.js";
+import {
+  emitCommentNew,
+  emitCommentUpdate,
+  emitCommentDelete,
+  emitCommentReaction,
+} from "../../realtime/socket-server.js";
 
 const LOCK_TIMEOUT_MINUTES = 30;
 
@@ -725,6 +731,16 @@ router.post(
       }
     }
 
+    const actorDisplayName = await getAuthorName(authorUserId);
+    emitCommentNew(id, {
+      missionId: id,
+      commentId: comment!.id,
+      actorUserId: authorUserId,
+      body,
+      parentId: parentId ?? null,
+      authorName: actorDisplayName,
+    });
+
     res.status(201).json(comment);
   },
 );
@@ -815,6 +831,13 @@ router.patch(
       });
     }
 
+    emitCommentUpdate(id, {
+      missionId: id,
+      commentId,
+      actorUserId: viewer,
+      body,
+    });
+
     res.json(updated);
   },
 );
@@ -847,6 +870,12 @@ router.delete(
       .update(missionComments)
       .set({ deletedAt: now, updatedAt: now })
       .where(eq(missionComments.id, commentId));
+
+    emitCommentDelete(id, {
+      missionId: id,
+      commentId,
+      actorUserId: viewer,
+    });
 
     res.status(204).end();
   },
@@ -933,6 +962,14 @@ router.post(
       summary[r.emoji] = entry;
     }
 
+    emitCommentReaction(id, {
+      missionId: id,
+      commentId,
+      actorUserId: viewer,
+      emoji,
+      action: "add",
+    });
+
     res.status(201).json({ reactions: summary });
   },
 );
@@ -976,6 +1013,14 @@ router.delete(
       if (r.reactorUserId === viewer) entry.reacted = true;
       summary[r.emoji] = entry;
     }
+
+    emitCommentReaction(id, {
+      missionId: id,
+      commentId,
+      actorUserId: viewer,
+      emoji,
+      action: "remove",
+    });
 
     res.json({ reactions: summary });
   },
