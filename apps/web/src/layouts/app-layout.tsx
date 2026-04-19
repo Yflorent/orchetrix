@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNotifications } from "../pages/notifications/use-notifications.js";
 import { useOrgStore, useCurrentOrgId } from "../lib/org-context.js";
 import { apiFetch } from "../lib/api.js";
+import { BudgetBadge } from "../components/budget-badge.js";
+import { CommandPalette } from "../components/command-palette/command-palette.js";
 import {
   MobileDrawer,
   MobileBottomNav,
@@ -67,6 +69,7 @@ const navItems: NavItem[] = [
       </svg>
     ),
     children: [
+      { label: "Mes organisations", href: "/organisations" },
       { label: "Organigramme", href: "/organisations/orgchart" },
       { label: "Nouvelle", href: "/organisations/new" },
     ],
@@ -83,6 +86,15 @@ const navItems: NavItem[] = [
       { label: "Visualisation", href: "/workflow" },
       { label: "Agent Studio", href: "/agents/studio" },
     ],
+  },
+  {
+    label: "Agent Mesh",
+    href: "/mesh",
+    icon: (
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 01-.825-.242m9.345-8.334a2.126 2.126 0 00-.476-.095 48.64 48.64 0 00-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0011.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
+      </svg>
+    ),
   },
   {
     label: "Activité",
@@ -299,7 +311,12 @@ export function AppLayout() {
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
         header={logoHeader}
-        footer={<ThemeToggle collapsed={sidebarCollapsed} />}
+        footer={
+          <>
+            <BudgetBadge collapsed={sidebarCollapsed} />
+            <ThemeToggle collapsed={sidebarCollapsed} />
+          </>
+        }
       />
 
       <MobileDrawer
@@ -330,6 +347,8 @@ export function AppLayout() {
           onNavigate={handleNavigate}
         />
       )}
+
+      <CommandPalette />
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { resolveDefaultOrgId } from "../../middleware/tenant.js";
+import healthRouter from "./health.js";
 import authRouter from "./auth.js";
 import organisationsRouter from "./organisations.js";
 import agentsRouter from "./agents.js";
@@ -14,8 +16,29 @@ import emailRouter from "./email.js";
 import reportsRouter from "./reports.js";
 import workflowRouter from "./workflow.js";
 import integrationsRouter from "./integrations.js";
+import secretsRouter from "./secrets.js";
+import ssoRouter from "./sso.js";
+import approvalsRouter from "./approvals.js";
+import rbacRouter from "./rbac.js";
+import knowledgeRouter from "./knowledge.js";
+import contextSharingRouter from "./context-sharing.js";
+import capacitesRouter from "./capacites.js";
+import marketplaceRouter from "./marketplace.js";
+import activityRouter from "./activity.js";
+import collabRouter from "./collab.js";
+import sandboxesRouter from "./sandboxes.js";
+import replayRouter from "./replay.js";
+import settingsRouter from "./settings.js";
+import mcpRouter from "./mcp.js";
+import workspacesRouter from "./workspaces.js";
+import meshRouter from "./mesh.js";
+import searchRouter from "./search.js";
 
 const router = Router();
+
+router.use(healthRouter);
+
+router.param("orgId", resolveDefaultOrgId);
 
 router.use("/auth", authRouter);
 router.use("/organisations", organisationsRouter);
@@ -32,5 +55,22 @@ router.use(emailRouter);
 router.use(reportsRouter);
 router.use(workflowRouter);
 router.use(integrationsRouter);
+router.use(secretsRouter);
+router.use(ssoRouter);
+router.use(approvalsRouter);
+router.use(rbacRouter);
+router.use(knowledgeRouter);
+router.use(contextSharingRouter);
+router.use(capacitesRouter);
+router.use(marketplaceRouter);
+router.use(activityRouter);
+router.use(collabRouter);
+router.use(sandboxesRouter);
+router.use(replayRouter);
+router.use(settingsRouter);
+router.use(mcpRouter);
+router.use(workspacesRouter);
+router.use(meshRouter);
+router.use(searchRouter);
 
 export default router;

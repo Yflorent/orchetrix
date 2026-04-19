@@ -1,5 +1,6 @@
 import { eq, and, gte, lte, desc, lt, sql, type SQL } from "drizzle-orm";
 import { getDatabase, auditLogs } from "@orchestrix/db";
+import { indexEntityForSearch } from "./search-indexing.js";
 
 export interface AuditEntry {
   organisationId: string;
@@ -37,6 +38,14 @@ export async function appendAuditLog(entry: AuditEntry) {
       userAgent: entry.userAgent ?? null,
     })
     .returning();
+
+  indexEntityForSearch(entry.organisationId, "audit", row!.id, `${entry.action} on ${entry.entityType}`,
+    JSON.stringify({ action: entry.action, entityType: entry.entityType, changes: entry.changes, metadata: entry.metadata }), {
+      parentId: entry.entityId,
+      metadata: { severity: entry.severity ?? "info", actorType: entry.actorType, actorAgentId: entry.actorAgentId, actorUserId: entry.actorUserId, action: entry.action },
+      sourceCreatedAt: row!.createdAt ? new Date(row!.createdAt) : null,
+    }).catch(() => {});
+
   return row!;
 }
 

@@ -15,9 +15,11 @@ import {
   agents,
 } from "@orchestrix/db";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
+import { requirePermission } from "../../middleware/permission.js";
 import { ApiError } from "../../errors/index.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import {
   extractMentions,
   resolveMentions,
@@ -33,10 +35,12 @@ import {
   emitCommentDelete,
   emitCommentReaction,
 } from "../../realtime/socket-server.js";
+import { indexEntityForSearch } from "../../services/search-indexing.js";
 
 const LOCK_TIMEOUT_MINUTES = 30;
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 const missionIdParams = z.object({
   id: z.string().uuid(),
@@ -134,6 +138,8 @@ router.post(
   "/organisations/:orgId/missions",
   validate({ params: orgScopedParams, body: createMissionSchema }),
   tenantContext,
+  requirePermission("missions", "create"),
+  auditWrite("mission"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const { title, description, priority, status, assigneeAgentId, parentId, objectifId, projectId, dueDate } = req.body;
@@ -188,6 +194,12 @@ router.post(
       return created!;
     });
 
+    indexEntityForSearch(orgId, "mission", mission.id, mission.title, mission.description ?? "", {
+      parentId: mission.parentId,
+      metadata: { status: mission.status, priority: mission.priority, identifier: mission.identifier, assigneeAgentId: mission.assigneeAgentId },
+      sourceCreatedAt: mission.createdAt ? new Date(mission.createdAt) : null,
+    }).catch(() => {});
+
     res.status(201).json(mission);
   },
 );
@@ -197,6 +209,7 @@ router.get(
   "/organisations/:orgId/missions",
   validate({ params: orgScopedParams, query: listMissionsQuery }),
   tenantContext,
+  requirePermission("missions", "read"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const { status, assigneeAgentId, priority, q, page, limit } = listMissionsQuery.parse(req.query);
@@ -261,6 +274,7 @@ router.get(
 // POST /missions/expire-locks - Cron endpoint to expire stale locks
 router.post(
   "/missions/expire-locks",
+  auditWrite("mission", "expire_locks"),
   async (_req: Request, res: Response) => {
     const db = getDatabase();
     const cutoff = new Date(Date.now() - LOCK_TIMEOUT_MINUTES * 60 * 1000);
@@ -286,6 +300,7 @@ router.post(
 router.get(
   "/missions/:id",
   validate({ params: missionIdParams }),
+  requirePermission("missions", "read"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -345,6 +360,8 @@ router.get(
 router.patch(
   "/missions/:id",
   validate({ params: missionIdParams, body: updateMissionSchema }),
+  requirePermission("missions", "write"),
+  auditWrite("mission"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -398,6 +415,14 @@ router.patch(
       .where(eq(missions.id, id))
       .returning();
 
+    if (updated && (title !== undefined || description !== undefined)) {
+      indexEntityForSearch(existing.organisationId, "mission", id, updated.title, updated.description ?? "", {
+        parentId: updated.parentId,
+        metadata: { status: updated.status, priority: updated.priority, identifier: updated.identifier, assigneeAgentId: updated.assigneeAgentId },
+        sourceCreatedAt: updated.createdAt ? new Date(updated.createdAt) : null,
+      }).catch(() => {});
+    }
+
     res.json(updated);
   },
 );
@@ -406,6 +431,7 @@ router.patch(
 router.post(
   "/missions/:id/checkout",
   validate({ params: missionIdParams, body: checkoutSchema }),
+  auditWrite("mission", "checkout"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -483,6 +509,7 @@ router.post(
 router.post(
   "/missions/:id/release",
   validate({ params: missionIdParams, body: releaseSchema }),
+  auditWrite("mission", "release"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -673,6 +700,7 @@ router.get(
 router.post(
   "/missions/:id/comments",
   validate({ params: missionIdParams, body: createCommentSchema }),
+  auditWrite("mission_comment"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -741,6 +769,12 @@ router.post(
       authorName: actorDisplayName,
     });
 
+    indexEntityForSearch(mission.organisationId, "comment", comment!.id, `Comment on mission`, body, {
+      parentId: id,
+      metadata: { authorUserId, missionId: id },
+      sourceCreatedAt: comment!.createdAt ? new Date(comment!.createdAt) : null,
+    }).catch(() => {});
+
     res.status(201).json(comment);
   },
 );
@@ -749,6 +783,7 @@ router.post(
 router.patch(
   "/missions/:id/comments/:commentId",
   validate({ params: commentIdParams, body: updateCommentSchema }),
+  auditWrite("mission_comment"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { id, commentId } = req.params as { id: string; commentId: string };
@@ -846,6 +881,7 @@ router.patch(
 router.delete(
   "/missions/:id/comments/:commentId",
   validate({ params: commentIdParams }),
+  auditWrite("mission_comment"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { id, commentId } = req.params as { id: string; commentId: string };
@@ -916,6 +952,7 @@ router.get(
 router.post(
   "/missions/:id/comments/:commentId/reactions",
   validate({ params: commentIdParams, body: reactionSchema }),
+  auditWrite("mission_reaction"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { id, commentId } = req.params as { id: string; commentId: string };
@@ -978,6 +1015,7 @@ router.post(
 router.delete(
   "/missions/:id/comments/:commentId/reactions",
   validate({ params: commentIdParams, body: reactionSchema }),
+  auditWrite("mission_reaction"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { id, commentId } = req.params as { id: string; commentId: string };

@@ -6,6 +6,7 @@ import { cleanupExpiredSandboxes } from "../services/sandbox.js";
 import { processEscalations } from "../services/approvals.js";
 import { runDigestCycle } from "../email/service.js";
 import { triggerPulse } from "../services/pulse.js";
+import { processSearchIndexJob, type SearchIndexJobData } from "./search-ingest.js";
 
 interface FallbackHandle {
   name: string;
@@ -72,8 +73,15 @@ export function startWorkers(): void {
     connection,
   );
 
+  createQueue(QUEUE_NAMES.SEARCH_INDEX, connection);
+  createTypedWorker<SearchIndexJobData>(
+    QUEUE_NAMES.SEARCH_INDEX,
+    processSearchIndexJob,
+    connection,
+  );
+
   logger.info(
-    { queues: [QUEUE_NAMES.CLEANUP, QUEUE_NAMES.APPROVALS, QUEUE_NAMES.NOTIFICATIONS, QUEUE_NAMES.PULSE] },
+    { queues: [QUEUE_NAMES.CLEANUP, QUEUE_NAMES.APPROVALS, QUEUE_NAMES.NOTIFICATIONS, QUEUE_NAMES.PULSE, QUEUE_NAMES.SEARCH_INDEX] },
     "[workers] all BullMQ queues and workers started",
   );
 }

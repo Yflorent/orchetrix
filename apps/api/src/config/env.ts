@@ -74,7 +74,7 @@ const envSchema = z.object({
 
   ALLOW_DEV_AUTH: z
     .enum(["true", "false"])
-    .default("false")
+    .default(process.env.NODE_ENV === "production" ? "false" : "true")
     .transform((v) => v === "true"),
 
   VAULT_ROOT_KEY: z
@@ -88,6 +88,10 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   KNOWLEDGE_CHUNK_SIZE: z.coerce.number().int().positive().default(800),
   KNOWLEDGE_CHUNK_OVERLAP: z.coerce.number().int().min(0).default(200),
+
+  SEARCH_SEMANTIC_WEIGHT: z.coerce.number().min(0).max(1).default(0.7),
+  SEARCH_SIMILARITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.3),
+  SEARCH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
 
   CONTEXT_INJECTION_ENABLED: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   CONTEXT_INJECTION_MAX_TOKENS: z.coerce.number().int().positive().default(4000),

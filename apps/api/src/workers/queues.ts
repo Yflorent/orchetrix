@@ -6,6 +6,7 @@ export const QUEUE_NAMES = {
   NOTIFICATIONS: "notifications-digest",
   APPROVALS: "approvals-escalation",
   CLEANUP: "sandbox-cleanup",
+  SEARCH_INDEX: "search-index",
 } as const;
 
 const queues = new Map<string, Queue>();
