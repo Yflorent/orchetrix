@@ -650,27 +650,14 @@ export async function listUserUnsubscribes(userId: string) {
 }
 
 // ── Digest scheduler ───────────────────────────────────────
-
-let _schedulerHandle: ReturnType<typeof setInterval> | null = null;
+// @deprecated — Use startWorkers() from "../workers/index.js" instead.
 
 export function startDigestScheduler(): void {
-  if (_schedulerHandle) return;
-  const env = getEnv();
-  if (env.NODE_ENV === "test") return;
-  _schedulerHandle = setInterval(() => {
-    void runDigestCycle().catch((err) => logger.error({ err }, "[email] digest cycle failed"));
-  }, env.EMAIL_DIGEST_CRON_MS);
-  if (typeof _schedulerHandle === "object" && _schedulerHandle && "unref" in _schedulerHandle) {
-    (_schedulerHandle as { unref?: () => void }).unref?.();
-  }
-  logger.info({ intervalMs: env.EMAIL_DIGEST_CRON_MS }, "[email] digest scheduler started");
+  logger.debug("[email] digest scheduler managed by workers module");
 }
 
 export function stopDigestScheduler(): void {
-  if (_schedulerHandle) {
-    clearInterval(_schedulerHandle);
-    _schedulerHandle = null;
-  }
+  // no-op — lifecycle managed by workers module
 }
 
 // re-export helpers useful to routes

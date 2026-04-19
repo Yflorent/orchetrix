@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const DEV_DEFAULTS: Record<string, string> = {
+  JWT_SECRET: "orchestrix-dev-secret-change-in-production",
+  VAULT_ROOT_KEY: "orchestrix-vault-root-dev-secret-change-in-production!!",
+  EMAIL_UNSUBSCRIBE_SECRET: "orchestrix-unsubscribe-dev-secret-change-in-production",
+  INTEGRATIONS_STATE_SECRET: "orchestrix-integrations-state-secret-change-in-production",
+};
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
@@ -64,6 +71,58 @@ const envSchema = z.object({
   DISCORD_PUBLIC_KEY: z.string().optional(),
   DISCORD_BOT_TOKEN: z.string().optional(),
   DISCORD_SCOPES: z.string().default("bot applications.commands webhook.incoming"),
+
+  ALLOW_DEV_AUTH: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+
+  VAULT_ROOT_KEY: z
+    .string()
+    .min(32)
+    .default("orchestrix-vault-root-dev-secret-change-in-production!!"),
+
+  EMBEDDING_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
+  EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1536),
+  OPENAI_API_KEY: z.string().optional(),
+  KNOWLEDGE_CHUNK_SIZE: z.coerce.number().int().positive().default(800),
+  KNOWLEDGE_CHUNK_OVERLAP: z.coerce.number().int().min(0).default(200),
+
+  CONTEXT_INJECTION_ENABLED: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  CONTEXT_INJECTION_MAX_TOKENS: z.coerce.number().int().positive().default(4000),
+  CONTEXT_INJECTION_MAX_CHUNKS: z.coerce.number().int().positive().default(10),
+  CONTEXT_INJECTION_SIMILARITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.25),
+  CONTEXT_INJECTION_CACHE_TTL_SEC: z.coerce.number().int().min(0).default(300),
+
+  OTEL_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  OTEL_SERVICE_NAME: z.string().default("orchestrix-api"),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  OTEL_METRICS_PORT: z.coerce.number().int().positive().default(9464),
+
+  REDIS_URL: z.string().optional(),
+
+  SENTRY_DSN: z.string().optional(),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+}).superRefine((data, ctx) => {
+  const isProd = data.NODE_ENV === "production";
+  for (const [key, devDefault] of Object.entries(DEV_DEFAULTS)) {
+    const value = data[key as keyof typeof data] as string;
+    if (value === devDefault) {
+      if (isProd) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} must not use the default dev value in production. Generate a secure value: openssl rand -hex 32`,
+        });
+      } else if (typeof console !== "undefined") {
+        console.warn(
+          `[env] WARNING: ${key} is using an insecure default. Set a real secret before deploying to production.`,
+        );
+      }
+    }
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -75,9 +134,12 @@ export function getEnv(): Env {
     const result = envSchema.safeParse(process.env);
     if (!result.success) {
       const formatted = result.error.flatten().fieldErrors;
-      throw new Error(
-        `Invalid environment variables:\n${JSON.stringify(formatted, null, 2)}`,
-      );
+      const msg = `Invalid environment variables:\n${JSON.stringify(formatted, null, 2)}`;
+      console.error(msg);
+      if (process.env.NODE_ENV === "production") {
+        process.exit(1);
+      }
+      throw new Error(msg);
     }
     _env = result.data;
   }
