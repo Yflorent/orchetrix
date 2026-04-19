@@ -1,7 +1,9 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import { eq, and, gte, sql, desc } from "drizzle-orm";
+import { getDatabase, agents, metricsDaily, metricsHourly } from "@orchestrix/db";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
 import {
   getVelocity,
@@ -14,6 +16,7 @@ import {
 } from "../../services/analytics.js";
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 const orgScopedParams = z.object({
   orgId: z.string().uuid(),
@@ -187,6 +190,90 @@ router.get(
     );
 
     res.json(result);
+  },
+);
+
+// GET /organisations/:orgId/analytics/costs
+const costsQuery = z.object({
+  days: z.coerce.number().int().min(1).max(90).default(14),
+});
+
+router.get(
+  "/organisations/:orgId/analytics/costs",
+  validate({ params: orgScopedParams, query: costsQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { days } = costsQuery.parse(req.query);
+    const db = getDatabase();
+
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+
+    const rows = await db
+      .select({
+        date: sql<string>`${metricsDaily.bucketDay}::date`,
+        agentId: metricsDaily.agentId,
+        agentName: agents.name,
+        costCents: sql<number>`coalesce(sum(${metricsDaily.sumValue})::int, 0)`,
+        count: sql<number>`coalesce(sum(${metricsDaily.count}), 0)::int`,
+      })
+      .from(metricsDaily)
+      .innerJoin(agents, eq(metricsDaily.agentId, agents.id))
+      .where(
+        and(
+          eq(metricsDaily.organisationId, orgId),
+          eq(metricsDaily.name, "cost"),
+          gte(metricsDaily.bucketDay, since),
+        ),
+      )
+      .groupBy(metricsDaily.bucketDay, metricsDaily.agentId, agents.name)
+      .orderBy(desc(metricsDaily.bucketDay));
+
+    res.json({ data: rows });
+  },
+);
+
+// GET /organisations/:orgId/analytics/hourly-activity
+const hourlyActivityQuery = z.object({
+  hours: z.coerce.number().int().min(1).max(168).default(24),
+});
+
+router.get(
+  "/organisations/:orgId/analytics/hourly-activity",
+  validate({ params: orgScopedParams, query: hourlyActivityQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { hours } = hourlyActivityQuery.parse(req.query);
+    const db = getDatabase();
+
+    const since = new Date();
+    since.setHours(since.getHours() - hours);
+
+    const rows = await db
+      .select({
+        hour: sql<string>`${metricsHourly.bucketHour}`,
+        pulses: sql<number>`coalesce(sum(case when ${metricsHourly.name} = 'pulse_count' then ${metricsHourly.count} else 0 end), 0)::int`,
+        cost: sql<number>`coalesce(sum(case when ${metricsHourly.name} = 'cost' then ${metricsHourly.sumValue}::numeric else 0 end), 0)`,
+      })
+      .from(metricsHourly)
+      .where(
+        and(
+          eq(metricsHourly.organisationId, orgId),
+          gte(metricsHourly.bucketHour, since),
+        ),
+      )
+      .groupBy(metricsHourly.bucketHour)
+      .orderBy(metricsHourly.bucketHour);
+
+    const data = rows.map((r) => ({
+      hour: new Date(r.hour).toISOString(),
+      pulses: r.pulses,
+      cost: Number(r.cost),
+    }));
+
+    res.json({ data });
   },
 );
 
