@@ -6,6 +6,7 @@ import { getEnv } from "./config/index.js";
 import { requestId } from "./utils/request-id.js";
 import { logger } from "./utils/logger.js";
 import { createRateLimiter, errorHandler, auditTrail } from "./middleware/index.js";
+import { getPrometheusExporter, Sentry } from "./telemetry.js";
 import routes from "./routes/index.js";
 
 export function createApp() {
@@ -38,8 +39,19 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
 
   app.use(auditTrail);
+
+  app.get("/metrics", (req, res) => {
+    const exporter = getPrometheusExporter();
+    if (!exporter) {
+      res.status(404).json({ error: "Metrics not enabled. Set OTEL_ENABLED=true" });
+      return;
+    }
+    exporter.getMetricsRequestHandler(req, res);
+  });
+
   app.use(routes);
 
+  Sentry.setupExpressErrorHandler(app, {});
   app.use(errorHandler);
 
   return app;
