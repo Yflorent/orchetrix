@@ -9,6 +9,12 @@ import { AppLayout } from "./layouts/app-layout.js";
 import { prefetchCriticalRoutes } from "./prefetch.js";
 import { queryClient } from "./lib/api.js";
 import { useOrgStore } from "./lib/org-context.js";
+import { ErrorBoundary } from "./components/error-boundary.js";
+import { AppToastProvider } from "./components/toast-provider.js";
+import { ApiErrorHandler } from "./components/api-error-handler.js";
+import { NotFoundPage } from "./pages/errors/not-found.js";
+import { ForbiddenPage } from "./pages/errors/forbidden.js";
+import { ServerErrorPage } from "./pages/errors/server-error.js";
 
 const DashboardPage = lazy(() => import("./pages/dashboard/dashboard.js").then(m => ({ default: m.DashboardPage })));
 const AnalyticsDashboardPage = lazy(() => import("./pages/dashboard/analytics.js").then(m => ({ default: m.AnalyticsDashboardPage })));
@@ -79,9 +85,12 @@ if (!root) throw new Error("Root element not found");
 
 createRoot(root).render(
   <StrictMode>
+    <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
     <ThemeProvider defaultTheme="system">
+    <AppToastProvider>
     <BrowserRouter>
+      <ApiErrorHandler />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Suspense fallback={<PageLoader />}><DashboardPage /></Suspense>} />
@@ -119,23 +128,17 @@ createRoot(root).render(
           <Route path="/pulses/:id" element={<Suspense fallback={<PageLoader />}><PulseDetailPage /></Suspense>} />
           <Route path="/simulation" element={<Suspense fallback={<PageLoader />}><SimulationConsolePage /></Suspense>} />
           <Route path="/settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
+          <Route path="/errors/403" element={<ForbiddenPage />} />
+          <Route path="/errors/500" element={<ServerErrorPage />} />
           <Route index element={<RootRedirect />} />
-          <Route
-            path="*"
-            element={
-              <div className="flex items-center justify-center min-h-[60vh] text-[var(--color-text-secondary)]">
-                <div className="text-center">
-                  <h1 className="text-2xl font-semibold mb-2">404</h1>
-                  <p>Page non trouvée</p>
-                </div>
-              </div>
-            }
-          />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
+    </AppToastProvider>
     </ThemeProvider>
     </QueryClientProvider>
+    </ErrorBoundary>
     <PrefetchTrigger />
     <UpdatePrompt />
     <InstallBanner />
