@@ -177,6 +177,63 @@ Les décisions techniques clés sont documentées en ADRs dans [`docs/architectu
 - **Business** — [`docs/business/business-plan.md`](docs/business/business-plan.md) : modèle Open Core, projections financières, stratégie GTM
 - **Wireframes** — [`design/wireframes/`](design/wireframes/) : 10 écrans interactifs (onboarding, dashboard, Kanban, Gantt, organigramme, heatmap, dépendances, notifications, profil agent, détail mission)
 
+## Security & Deployment
+
+### Environment Variables
+
+Copy the example env files and fill in real values:
+
+```bash
+cp apps/api/.env.example apps/api/.env
+cp packages/db/.env.example packages/db/.env
+```
+
+**Required secrets** (generate each with `openssl rand -hex 32`):
+
+| Variable | Purpose |
+|----------|---------|
+| `JWT_SECRET` | Signs authentication tokens |
+| `VAULT_ROOT_KEY` | Encrypts integration credentials at rest |
+| `EMAIL_UNSUBSCRIBE_SECRET` | Signs email unsubscribe links |
+| `INTEGRATIONS_STATE_SECRET` | Signs OAuth state parameters |
+
+These secrets have insecure dev defaults that will cause a hard exit in `NODE_ENV=production`.
+
+### Docker Setup
+
+```bash
+# Start Postgres 17 + Redis
+docker compose -f docker/docker-compose.yml up -d
+
+# Run migrations against Postgres
+DB_MODE=postgres DATABASE_URL=postgresql://orchestrix:orchestrix_dev@localhost:5432/orchestrix \
+  pnpm --filter @orchestrix/db db:migrate
+```
+
+### Kubernetes Deployment
+
+K8s manifests are in `k8s/`. Before deploying:
+
+1. Create secrets from `k8s/secret.yaml` — replace all placeholder values
+2. Review `k8s/configmap.yaml` for environment-specific settings
+3. Apply in order: namespace, secrets, configmap, deployments, services
+
+### Database Setup
+
+| Mode | Use Case | Config |
+|------|----------|--------|
+| **PGlite** | Local dev, no Docker needed | `DB_MODE=pglite` |
+| **PostgreSQL 17** | Staging / Production | `DB_MODE=postgres` + `DATABASE_URL` |
+
+PostgreSQL requires the **pgvector** extension for the knowledge base. The `pgvector/pgvector:pg17` Docker image includes it. For managed Postgres, run `CREATE EXTENSION IF NOT EXISTS vector;` manually.
+
+### Secret Rotation
+
+1. Generate a new value: `openssl rand -hex 32`
+2. Update the secret in your deployment (K8s secret, `.env`, or vault)
+3. Restart the API — there is no graceful rotation; active JWTs signed with the old secret will be invalidated
+4. For `VAULT_ROOT_KEY`: re-encrypt stored credentials before rotating (data loss otherwise)
+
 ## Contribuer
 
 Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour les guidelines de contribution.
