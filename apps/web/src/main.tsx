@@ -8,6 +8,7 @@ import { ThemeProvider } from "@orchestrix/ui";
 import { AppLayout } from "./layouts/app-layout.js";
 import { prefetchCriticalRoutes } from "./prefetch.js";
 import { queryClient } from "./lib/api.js";
+import { useOrgStore } from "./lib/org-context.js";
 
 const DashboardPage = lazy(() => import("./pages/dashboard/dashboard.js").then(m => ({ default: m.DashboardPage })));
 const AnalyticsDashboardPage = lazy(() => import("./pages/dashboard/analytics.js").then(m => ({ default: m.AnalyticsDashboardPage })));
@@ -29,7 +30,11 @@ const StorePage = lazy(() => import("./pages/store/store.js").then(m => ({ defau
 const InstalledPage = lazy(() => import("./pages/store/installed.js").then(m => ({ default: m.InstalledPage })));
 const SimulationConsolePage = lazy(() => import("./pages/simulation/simulation-console.js").then(m => ({ default: m.SimulationConsolePage })));
 const AgentStudioPage = lazy(() => import("./pages/agents/agent-studio/agent-studio.js").then(m => ({ default: m.AgentStudioPage })));
+const PulsesListPage = lazy(() => import("./pages/pulses/pulses-list.js").then(m => ({ default: m.PulsesListPage })));
+const PulseDetailPage = lazy(() => import("./pages/pulses/pulse-detail.js").then(m => ({ default: m.PulseDetailPage })));
+const PulseWizardPage = lazy(() => import("./pages/pulses/pulse-wizard.js").then(m => ({ default: m.PulseWizardPage })));
 const SettingsPage = lazy(() => import("./pages/settings/settings.js").then(m => ({ default: m.SettingsPage })));
+const OrganisationSettingsPage = lazy(() => import("./pages/organisations/settings.js").then(m => ({ default: m.OrganisationSettingsPage })));
 
 function PageLoader() {
   return (
@@ -49,12 +54,17 @@ function PrefetchTrigger() {
 
 function RootRedirect() {
   const [target, setTarget] = useState<string | null>(null);
+  const setCurrentOrgId = useOrgStore((s) => s.setCurrentOrgId);
+  const currentOrgId = useOrgStore((s) => s.currentOrgId);
 
   useEffect(() => {
     fetch("/api/v1/organisations")
       .then((r) => r.ok ? r.json() : Promise.reject(r))
       .then((data) => {
         const orgs = Array.isArray(data) ? data : data?.data ?? [];
+        if (orgs.length > 0 && !currentOrgId) {
+          setCurrentOrgId(orgs[0].id);
+        }
         setTarget(orgs.length > 0 ? "/dashboard" : "/organisations/new");
       })
       .catch(() => setTarget("/organisations/new"));
@@ -84,8 +94,13 @@ createRoot(root).render(
             path="/organisations/orgchart/:orgId?"
             element={<Suspense fallback={<PageLoader />}><OrgChartPage /></Suspense>}
           />
+          <Route
+            path="/organisations/:id/settings"
+            element={<Suspense fallback={<PageLoader />}><OrganisationSettingsPage /></Suspense>}
+          />
           <Route path="/agents/studio" element={<Suspense fallback={<PageLoader />}><AgentStudioPage /></Suspense>} />
           <Route path="/agents/:id" element={<Suspense fallback={<PageLoader />}><AgentDetailPage /></Suspense>} />
+          <Route path="/missions" element={<Navigate to="/missions/board" replace />} />
           <Route path="/missions/list" element={<Suspense fallback={<PageLoader />}><MissionsListPage /></Suspense>} />
           <Route path="/missions/board" element={<Suspense fallback={<PageLoader />}><MissionBoardPage /></Suspense>} />
           <Route path="/missions/timeline" element={<Suspense fallback={<PageLoader />}><MissionTimelinePage /></Suspense>} />
@@ -99,6 +114,9 @@ createRoot(root).render(
           <Route path="/knowledge/:id" element={<Suspense fallback={<PageLoader />}><KnowledgeDetailPage /></Suspense>} />
           <Route path="/store" element={<Suspense fallback={<PageLoader />}><StorePage /></Suspense>} />
           <Route path="/store/installed" element={<Suspense fallback={<PageLoader />}><InstalledPage /></Suspense>} />
+          <Route path="/pulses" element={<Suspense fallback={<PageLoader />}><PulsesListPage /></Suspense>} />
+          <Route path="/pulses/new" element={<Suspense fallback={<PageLoader />}><PulseWizardPage /></Suspense>} />
+          <Route path="/pulses/:id" element={<Suspense fallback={<PageLoader />}><PulseDetailPage /></Suspense>} />
           <Route path="/simulation" element={<Suspense fallback={<PageLoader />}><SimulationConsolePage /></Suspense>} />
           <Route path="/settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
           <Route index element={<RootRedirect />} />

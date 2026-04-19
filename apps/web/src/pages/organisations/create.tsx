@@ -1,4 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { useOrgStore } from "../../lib/org-context.js";
 import { motion, AnimatePresence } from "framer-motion";
 import { ORGANISATION_TEMPLATES } from "@orchestrix/shared";
 import { TemplateCard } from "./components/template-card.js";
@@ -9,6 +11,7 @@ import {
 } from "./components/organisation-form.js";
 
 export function CreateOrganisationPage() {
+  const navigate = useNavigate();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     null,
   );
@@ -24,6 +27,8 @@ export function CreateOrganisationPage() {
     setSelectedTemplateId(id);
     setError(null);
   }, []);
+
+  const setCurrentOrgId = useOrgStore((s) => s.setCurrentOrgId);
 
   const handleSubmit = useCallback(async (data: OrganisationFormData) => {
     setSubmitting(true);
@@ -42,6 +47,12 @@ export function CreateOrganisationPage() {
           body?.message ?? `Erreur ${String(res.status)}`,
         );
       }
+      const created = (await res.json().catch(() => null)) as { id?: string } | null;
+      if (created?.id) {
+        setCurrentOrgId(created.id);
+      }
+      navigate("/dashboard");
+      return;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue");
     } finally {

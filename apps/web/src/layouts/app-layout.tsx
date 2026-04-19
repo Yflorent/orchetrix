@@ -1,6 +1,9 @@
 import { useState, useCallback, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useNotifications } from "../pages/notifications/use-notifications.js";
+import { useOrgStore, useCurrentOrgId } from "../lib/org-context.js";
+import { apiFetch } from "../lib/api.js";
 import {
   MobileDrawer,
   MobileBottomNav,
@@ -40,6 +43,19 @@ const navItems: NavItem[] = [
       { label: "Liste", href: "/missions/list" },
       { label: "Timeline", href: "/missions/timeline" },
       { label: "Dépendances", href: "/missions/dependency-graph" },
+    ],
+  },
+  {
+    label: "Pulses",
+    href: "/pulses",
+    icon: (
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-9 4 18 3-9h4" />
+      </svg>
+    ),
+    children: [
+      { label: "Liste", href: "/pulses" },
+      { label: "Nouvelle", href: "/pulses/new" },
     ],
   },
   {
@@ -141,7 +157,7 @@ const bottomNavItems: BottomNavItem[] = [
   },
   {
     label: "Missions",
-    href: "/missions",
+    href: "/missions/board",
     icon: (
       <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} className="w-full h-full">
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 012.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
@@ -177,6 +193,60 @@ const bottomNavItems: BottomNavItem[] = [
   },
 ];
 
+interface Organisation {
+  id: string;
+  name: string;
+}
+
+interface OrgsResponse {
+  data: Organisation[];
+}
+
+function OrgSwitcher({ collapsed }: { collapsed: boolean }) {
+  const currentOrgId = useCurrentOrgId();
+  const setCurrentOrgId = useOrgStore((s) => s.setCurrentOrgId);
+
+  const { data: orgs = [] } = useQuery({
+    queryKey: ["organisations-list-switcher"],
+    queryFn: () =>
+      apiFetch<OrgsResponse>("/api/v1/organisations?limit=50").then(
+        (r) => r.data,
+      ),
+  });
+
+  if (orgs.length < 2) return null;
+
+  if (collapsed) {
+    return (
+      <button
+        className="w-8 h-8 rounded-md bg-[var(--color-bg-tertiary)] flex items-center justify-center text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-border)] transition-colors"
+        title={orgs.find((o) => o.id === currentOrgId)?.name ?? "Org"}
+        onClick={() => {
+          const idx = orgs.findIndex((o) => o.id === currentOrgId);
+          const next = orgs[(idx + 1) % orgs.length];
+          if (next) setCurrentOrgId(next.id);
+        }}
+      >
+        {(orgs.find((o) => o.id === currentOrgId)?.name ?? "O").charAt(0).toUpperCase()}
+      </button>
+    );
+  }
+
+  return (
+    <select
+      value={currentOrgId}
+      onChange={(e) => setCurrentOrgId(e.target.value)}
+      className="w-full mt-2 px-2 py-1.5 text-sm rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-border-focus)]"
+    >
+      {orgs.map((org) => (
+        <option key={org.id} value={org.id}>
+          {org.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -205,15 +275,18 @@ export function AppLayout() {
   );
 
   const logoHeader = (
-    <div className="flex items-center gap-2">
-      <div className="w-8 h-8 rounded-lg bg-[var(--color-border-focus)] flex items-center justify-center text-white font-bold text-sm">
-        O
+    <div>
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-lg bg-[var(--color-border-focus)] flex items-center justify-center text-white font-bold text-sm">
+          O
+        </div>
+        {!sidebarCollapsed && (
+          <span className="font-semibold text-[var(--color-text-primary)]">
+            Orchestrix
+          </span>
+        )}
       </div>
-      {!sidebarCollapsed && (
-        <span className="font-semibold text-[var(--color-text-primary)]">
-          Orchestrix
-        </span>
-      )}
+      <OrgSwitcher collapsed={sidebarCollapsed} />
     </div>
   );
 
