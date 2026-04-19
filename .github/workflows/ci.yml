@@ -58,6 +58,23 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: orchestrix
+          POSTGRES_PASSWORD: orchestrix
+          POSTGRES_DB: orchestrix_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orchestrix -d orchestrix_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_MODE: postgres
+      DATABASE_URL: postgresql://orchestrix:orchestrix@localhost:5432/orchestrix_test
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +88,9 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Run migrations
+        run: pnpm --filter @orchestrix/db db:migrate
 
       - run: pnpm test
 
