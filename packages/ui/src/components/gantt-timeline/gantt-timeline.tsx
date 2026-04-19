@@ -72,8 +72,10 @@ export function GanttTimeline({ missions, onMissionSelect, onDateChange }: Gantt
     }
   }, [range, zoom]);
 
-  const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         if (e.deltaY < 0) {
@@ -82,9 +84,10 @@ export function GanttTimeline({ missions, onMissionSelect, onDateChange }: Gantt
           setZoom((z) => (z === "day" ? "week" : z === "week" ? "month" : z));
         }
       }
-    },
-    []
-  );
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   const handleScroll = useCallback(() => {
     if (scrollRef.current) {
@@ -128,7 +131,6 @@ export function GanttTimeline({ missions, onMissionSelect, onDateChange }: Gantt
           ref={scrollRef}
           className="flex-1 overflow-auto"
           onScroll={handleScroll}
-          onWheel={handleWheel}
         >
           <svg
             width={totalWidth}
