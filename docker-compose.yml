@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orchestrix
+      POSTGRES_PASSWORD: orchestrix
+      POSTGRES_DB: orchestrix
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orchestrix"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+      - "9464:9464"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOST: 0.0.0.0
+      DATABASE_MODE: postgres
+      DATABASE_URL: postgresql://orchestrix:orchestrix@postgres:5432/orchestrix
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-orchestrix-dev-secret-change-in-production}
+      VAULT_ROOT_KEY: ${VAULT_ROOT_KEY:-orchestrix-vault-root-dev-secret-change-in-production!!}
+      EMAIL_UNSUBSCRIBE_SECRET: ${EMAIL_UNSUBSCRIBE_SECRET:-orchestrix-unsubscribe-dev-secret-change-in-production}
+      INTEGRATIONS_STATE_SECRET: ${INTEGRATIONS_STATE_SECRET:-orchestrix-integrations-state-secret-change-in-production}
+      CORS_ORIGINS: http://localhost:3000
+      OTEL_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:

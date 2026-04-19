@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orchestrix-config
+  namespace: orchestrix
+data:
+  NODE_ENV: production
+  PORT: "3001"
+  HOST: 0.0.0.0
+  DATABASE_MODE: postgres
+  CORS_ORIGINS: https://orchestrix.example.com
+  LOG_LEVEL: info
+  OTEL_ENABLED: "false"
+  OTEL_SERVICE_NAME: orchestrix-api
+  EMAIL_PROVIDER: console
+  EMAIL_APP_URL: https://orchestrix.example.com

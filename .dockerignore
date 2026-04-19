@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.github
+.claude
+.turbo
+*.md
+!README.md
+test-results
+playwright-report
+design
+docs
+tests
+*.stackdump
