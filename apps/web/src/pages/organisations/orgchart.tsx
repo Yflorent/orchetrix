@@ -1,37 +1,101 @@
-import { useState, useCallback } from "react";
-import { OrgChart, type OrgAgent, type ColorMode } from "@orchestrix/ui/org-chart";
+import { useState, useCallback, useMemo } from "react";
+import { useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
+import { OrgChart, type OrgAgent, type ColorMode, type AgentRole as OrgAgentRole } from "@orchestrix/ui/org-chart";
+import { fadeIn } from "@orchestrix/ui";
+import type { Agent } from "@orchestrix/shared";
+import { apiFetch } from "../../lib/api.js";
 
-const DEMO_AGENTS: OrgAgent[] = [
-  { id: "ceo", name: "Alice Martin", title: "CEO", role: "ceo", status: "running", reportsTo: null, department: "Direction" },
-  { id: "cto", name: "Bruno Lefevre", title: "CTO", role: "cto", status: "running", reportsTo: "ceo", department: "Direction" },
-  { id: "vp-product", name: "Clara Dupont", title: "VP Product", role: "manager", status: "idle", reportsTo: "ceo", department: "Produit" },
-  { id: "lead-fe", name: "David Moreau", title: "Tech Lead Frontend", role: "engineer", status: "running", reportsTo: "cto", department: "Engineering" },
-  { id: "lead-be", name: "Emma Petit", title: "Tech Lead Backend", role: "engineer", status: "running", reportsTo: "cto", department: "Engineering" },
-  { id: "designer", name: "Francois Roux", title: "UX Designer", role: "designer", status: "idle", reportsTo: "vp-product", department: "Produit" },
-  { id: "pm", name: "Gabrielle Simon", title: "Product Manager", role: "manager", status: "running", reportsTo: "vp-product", department: "Produit" },
-  { id: "dev-fe-1", name: "Hugo Bernard", title: "Dev Frontend Senior", role: "engineer", status: "running", reportsTo: "lead-fe", department: "Engineering" },
-  { id: "dev-fe-2", name: "Isabelle Duval", title: "Dev Frontend Junior", role: "engineer", status: "paused", reportsTo: "lead-fe", department: "Engineering" },
-  { id: "dev-be-1", name: "Jean Laurent", title: "Dev Backend Senior", role: "engineer", status: "running", reportsTo: "lead-be", department: "Engineering" },
-  { id: "dev-be-2", name: "Karine Thomas", title: "Dev Backend", role: "engineer", status: "error", reportsTo: "lead-be", department: "Engineering" },
-  { id: "ops", name: "Louis Robert", title: "DevOps Lead", role: "ops", status: "running", reportsTo: "cto", department: "Ops" },
-  { id: "analyst", name: "Marie Richard", title: "Data Analyst", role: "analyst", status: "idle", reportsTo: "vp-product", department: "Produit" },
-];
+const ROLE_MAP: Record<string, OrgAgentRole> = {
+  ceo: "ceo",
+  cto: "cto",
+  vp: "manager",
+  director: "manager",
+  manager: "manager",
+  lead: "manager",
+  developer: "engineer",
+  ic: "engineer",
+  qa: "engineer",
+  designer: "designer",
+};
+
+function toOrgAgent(agent: Agent): OrgAgent {
+  return {
+    id: agent.id,
+    name: agent.name,
+    title: agent.title ?? undefined,
+    role: ROLE_MAP[agent.role] ?? "engineer",
+    status: agent.status as OrgAgent["status"],
+    icon: agent.icon,
+    reportsTo: agent.reportsTo,
+  };
+}
+
+interface AgentsResponse {
+  data: Agent[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
 
 export function OrgChartPage() {
-  const [agents, setAgents] = useState(DEMO_AGENTS);
+  const { orgId } = useParams<{ orgId?: string }>();
+  const resolvedOrgId = orgId || localStorage.getItem("orgId") || "default";
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["org-agents", resolvedOrgId],
+    queryFn: () =>
+      apiFetch<AgentsResponse>(`/api/v1/organisations/${resolvedOrgId}/agents?limit=200`),
+  });
+
+  const agents = useMemo(
+    () => (data?.data ?? []).map(toOrgAgent),
+    [data],
+  );
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [colorMode, setColorMode] = useState<ColorMode>("role");
+  const [localAgents, setLocalAgents] = useState<OrgAgent[] | null>(null);
 
-  const selectedAgent = selectedId ? agents.find((a) => a.id === selectedId) : null;
+  const displayAgents = localAgents ?? agents;
+  const selectedAgent = selectedId ? displayAgents.find((a) => a.id === selectedId) : null;
 
   const handleHierarchyChange = useCallback((agentId: string, newReportsTo: string | null) => {
-    setAgents((prev) =>
-      prev.map((a) => (a.id === agentId ? { ...a, reportsTo: newReportsTo } : a)),
+    setLocalAgents((prev) => {
+      const base = prev ?? agents;
+      return base.map((a) => (a.id === agentId ? { ...a, reportsTo: newReportsTo } : a));
+    });
+  }, [agents]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
+        <div className="text-[var(--color-text-secondary)]">Chargement de l'organigramme…</div>
+      </div>
     );
-  }, []);
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
+        <div className="text-red-500">
+          Erreur lors du chargement des agents.
+        </div>
+      </div>
+    );
+  }
+
+  if (agents.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)] gap-2">
+        <div className="text-[var(--color-text-secondary)]">
+          Aucun agent dans cette organisation.
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)]">
+    <motion.div className="flex flex-col h-[calc(100vh-4rem)]" {...fadeIn}>
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
         <div className="flex items-center gap-4">
           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
@@ -86,7 +150,7 @@ export function OrgChartPage() {
 
       <div className="flex-1 min-h-0">
         <OrgChart
-          agents={agents}
+          agents={displayAgents}
           selectedAgentId={selectedId}
           onSelectionChange={setSelectedId}
           onHierarchyChange={handleHierarchyChange}
@@ -94,6 +158,6 @@ export function OrgChartPage() {
           className="h-full"
         />
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -81,7 +81,7 @@ createRoot(root).render(
             element={<Suspense fallback={<PageLoader />}><CreateOrganisationPage /></Suspense>}
           />
           <Route
-            path="/organisations/orgchart"
+            path="/organisations/orgchart/:orgId?"
             element={<Suspense fallback={<PageLoader />}><OrgChartPage /></Suspense>}
           />
           <Route path="/agents/studio" element={<Suspense fallback={<PageLoader />}><AgentStudioPage /></Suspense>} />
