@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { authenticate } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validation.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import {
   loadDoc,
   compactSnapshot,
@@ -43,6 +44,7 @@ router.get(
 router.post(
   "/missions/:missionId/collab/compact",
   validate({ params: missionIdParams }),
+  auditWrite("collab", "compact"),
   async (req: Request, res: Response) => {
     const missionId = req.params.missionId as string;
     const result = await compactSnapshot(missionId);
@@ -67,6 +69,7 @@ router.get(
 router.post(
   "/missions/:missionId/chat",
   validate({ params: missionIdParams, body: chatBody }),
+  auditWrite("chat_message"),
   async (req: Request, res: Response) => {
     const missionId = req.params.missionId as string;
     const message = await postChatMessage({

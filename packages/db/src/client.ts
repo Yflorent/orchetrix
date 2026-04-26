@@ -34,6 +34,15 @@ export function getDatabase(): Database {
   return _db;
 }
 
+/**
+ * Returns the underlying PGlite instance when running in pglite mode. Lets
+ * tests apply migrations against the same instance getDatabase() will return.
+ * null when the db is postgres-backed or not yet initialized.
+ */
+export function getPgliteInstance(): PGlite | null {
+  return _pgliteInstance;
+}
+
 export async function closeDatabase(): Promise<void> {
   if (_pgliteInstance) {
     await _pgliteInstance.close();

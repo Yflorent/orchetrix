@@ -27,8 +27,11 @@ export type {
   PulseResult,
   AdapterConfig,
   ClaudeAdapterConfig,
+  ClaudeCliAdapterConfig,
   CodexAdapterConfig,
+  CodexCliAdapterConfig,
   GeminiAdapterConfig,
+  GeminiCliAdapterConfig,
   HttpAdapterConfig,
   AdapterHealthStatus,
   SimulationConfig,
@@ -55,6 +58,21 @@ export {
   type BoardSwimlane,
 } from "./types/mission.js";
 
+export {
+  MISSION_STATUS_COLORS,
+  PRIORITY_COLORS,
+  PRIORITY_LABELS,
+  ROLE_COLORS,
+  ROLE_LABELS,
+  AGENT_STATUS_COLORS,
+} from "./ui-constants.js";
+
+export {
+  formatDate,
+  formatDateTime,
+  timeAgo,
+} from "./format.js";
+
 export type {
   CursorPosition,
   ActivityState,
@@ -64,3 +82,14 @@ export type {
   CollabServerEvent,
   CollabClientEvent,
 } from "./types/collab.js";
+
+export type {
+  MeshMessageType,
+  ConversationStatus,
+  ParticipantRole,
+  MeshCitation,
+  MeshMessagePayload,
+  MeshConversation,
+  MeshParticipant,
+  MeshSendPayload,
+} from "./types/mesh.js";

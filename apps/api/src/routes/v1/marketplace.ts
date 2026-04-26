@@ -8,13 +8,17 @@ import {
   marketplaceListings,
   marketplaceRatings,
   marketplaceInstallations,
+  organisations,
 } from "@orchestrix/db";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
+import { requirePermission } from "../../middleware/permission.js";
 import { ApiError } from "../../errors/index.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 // --- Zod schemas ---
 
@@ -81,6 +85,8 @@ router.post(
   "/organisations/:orgId/marketplace/listings",
   validate({ params: orgScopedParams, body: createListingSchema }),
   tenantContext,
+  requirePermission("marketplace", "publish"),
+  auditWrite("marketplace_listing"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const { capaciteId, title, shortDescription, longDescription, category, tags, icon, bannerUrl, screenshotUrls, pricingModel, priceCents, currency } = req.body;
@@ -131,6 +137,131 @@ router.post(
   },
 );
 
+// GET /organisations/:orgId/marketplace/listings — Org-scoped search
+router.get(
+  "/organisations/:orgId/marketplace/listings",
+  validate({ params: orgScopedParams, query: listMarketplaceQuery }),
+  tenantContext,
+  async (req: Request, res: Response) => {
+    const orgId = req.organisationId!;
+    const { category, tags, pricingModel, featured, q, sort, page, limit } = listMarketplaceQuery.parse(req.query);
+    const db = getDatabase();
+    const offset = (page - 1) * limit;
+
+    const conditions = [eq(marketplaceListings.status, "published")];
+
+    if (category) conditions.push(eq(marketplaceListings.category, category));
+    if (pricingModel) conditions.push(eq(marketplaceListings.pricingModel, pricingModel));
+    if (featured) conditions.push(isNotNull(marketplaceListings.featuredAt));
+    if (q) {
+      conditions.push(
+        or(
+          ilike(marketplaceListings.title, `%${q}%`),
+          ilike(marketplaceListings.shortDescription, `%${q}%`),
+          ilike(marketplaceListings.longDescription, `%${q}%`),
+        )!,
+      );
+    }
+
+    const where = and(...conditions);
+
+    const orderBy = sort === "popular" ? desc(marketplaceListings.installCount)
+      : sort === "rating" ? desc(marketplaceListings.avgRating)
+      : sort === "name" ? asc(marketplaceListings.title)
+      : desc(marketplaceListings.publishedAt);
+
+    const [items, countResult, installedIds] = await Promise.all([
+      db
+        .select({
+          id: marketplaceListings.id,
+          capaciteId: marketplaceListings.capaciteId,
+          organisationId: marketplaceListings.organisationId,
+          title: marketplaceListings.title,
+          shortDescription: marketplaceListings.shortDescription,
+          longDescription: marketplaceListings.longDescription,
+          category: marketplaceListings.category,
+          tags: marketplaceListings.tags,
+          icon: marketplaceListings.icon,
+          bannerUrl: marketplaceListings.bannerUrl,
+          screenshotUrls: marketplaceListings.screenshotUrls,
+          pricingModel: marketplaceListings.pricingModel,
+          priceCents: marketplaceListings.priceCents,
+          currency: marketplaceListings.currency,
+          status: marketplaceListings.status,
+          installCount: marketplaceListings.installCount,
+          avgRating: marketplaceListings.avgRating,
+          ratingCount: marketplaceListings.ratingCount,
+          featuredAt: marketplaceListings.featuredAt,
+          publishedAt: marketplaceListings.publishedAt,
+          updatedAt: marketplaceListings.updatedAt,
+          capSlug: capacites.slug,
+          capVersion: capacites.version,
+          orgName: organisations.name,
+          orgLogo: organisations.logoUrl,
+        })
+        .from(marketplaceListings)
+        .innerJoin(capacites, eq(marketplaceListings.capaciteId, capacites.id))
+        .innerJoin(organisations, eq(marketplaceListings.organisationId, organisations.id))
+        .where(where)
+        .orderBy(orderBy)
+        .limit(limit)
+        .offset(offset),
+      db.select({ total: count() }).from(marketplaceListings).where(where),
+      db
+        .select({ listingId: marketplaceInstallations.listingId })
+        .from(marketplaceInstallations)
+        .where(and(eq(marketplaceInstallations.organisationId, orgId), eq(marketplaceInstallations.status, "active"))),
+    ]);
+
+    const installedSet = new Set(installedIds.map((r) => r.listingId));
+
+    let filtered = items;
+    if (tags) {
+      const tagList = tags.split(",").map((t) => t.trim().toLowerCase());
+      filtered = items.filter((item) => {
+        const itemTags = (item.tags as string[]) ?? [];
+        return tagList.some((t) => itemTags.map((it) => it.toLowerCase()).includes(t));
+      });
+    }
+
+    const data = filtered.map((item) => ({
+      id: item.id,
+      capaciteId: item.capaciteId,
+      title: item.title,
+      slug: item.capSlug,
+      shortDescription: item.shortDescription ?? "",
+      longDescription: item.longDescription ?? null,
+      category: item.category,
+      tags: (item.tags as string[]) ?? [],
+      icon: item.icon ?? "📦",
+      bannerUrl: item.bannerUrl ?? null,
+      screenshotUrls: (item.screenshotUrls as string[]) ?? [],
+      pricingModel: item.pricingModel,
+      priceCents: item.priceCents ?? 0,
+      currency: item.currency ?? "EUR",
+      status: item.status,
+      version: item.capVersion ?? "1.0.0",
+      author: {
+        id: item.organisationId,
+        name: item.orgName,
+        icon: item.orgLogo ?? null,
+      },
+      installCount: item.installCount,
+      avgRating: item.avgRating ?? null,
+      ratingCount: item.ratingCount,
+      isFeatured: item.featuredAt != null,
+      isInstalled: installedSet.has(item.id),
+      publishedAt: item.publishedAt?.toISOString() ?? null,
+      updatedAt: item.updatedAt.toISOString(),
+    }));
+
+    res.json({
+      data,
+      pagination: { page, limit, total: countResult[0]?.total ?? 0, totalPages: Math.ceil((countResult[0]?.total ?? 0) / limit) },
+    });
+  },
+);
+
 // GET /marketplace/listings — Public search
 router.get(
   "/marketplace/listings",
@@ -170,25 +301,30 @@ router.get(
           organisationId: marketplaceListings.organisationId,
           title: marketplaceListings.title,
           shortDescription: marketplaceListings.shortDescription,
+          longDescription: marketplaceListings.longDescription,
           category: marketplaceListings.category,
           tags: marketplaceListings.tags,
           icon: marketplaceListings.icon,
           bannerUrl: marketplaceListings.bannerUrl,
+          screenshotUrls: marketplaceListings.screenshotUrls,
           pricingModel: marketplaceListings.pricingModel,
           priceCents: marketplaceListings.priceCents,
           currency: marketplaceListings.currency,
+          status: marketplaceListings.status,
           installCount: marketplaceListings.installCount,
           avgRating: marketplaceListings.avgRating,
           ratingCount: marketplaceListings.ratingCount,
           featuredAt: marketplaceListings.featuredAt,
           publishedAt: marketplaceListings.publishedAt,
-          capName: capacites.name,
+          updatedAt: marketplaceListings.updatedAt,
           capSlug: capacites.slug,
           capVersion: capacites.version,
-          capType: capacites.type,
+          orgName: organisations.name,
+          orgLogo: organisations.logoUrl,
         })
         .from(marketplaceListings)
         .innerJoin(capacites, eq(marketplaceListings.capaciteId, capacites.id))
+        .innerJoin(organisations, eq(marketplaceListings.organisationId, organisations.id))
         .where(where)
         .orderBy(orderBy)
         .limit(limit)
@@ -206,8 +342,39 @@ router.get(
       });
     }
 
+    const data = filtered.map((item) => ({
+      id: item.id,
+      capaciteId: item.capaciteId,
+      title: item.title,
+      slug: item.capSlug,
+      shortDescription: item.shortDescription ?? "",
+      longDescription: item.longDescription ?? null,
+      category: item.category,
+      tags: (item.tags as string[]) ?? [],
+      icon: item.icon ?? "📦",
+      bannerUrl: item.bannerUrl ?? null,
+      screenshotUrls: (item.screenshotUrls as string[]) ?? [],
+      pricingModel: item.pricingModel,
+      priceCents: item.priceCents ?? 0,
+      currency: item.currency ?? "EUR",
+      status: item.status,
+      version: item.capVersion ?? "1.0.0",
+      author: {
+        id: item.organisationId,
+        name: item.orgName,
+        icon: item.orgLogo ?? null,
+      },
+      installCount: item.installCount,
+      avgRating: item.avgRating ?? null,
+      ratingCount: item.ratingCount,
+      isFeatured: item.featuredAt != null,
+      isInstalled: false,
+      publishedAt: item.publishedAt?.toISOString() ?? null,
+      updatedAt: item.updatedAt.toISOString(),
+    }));
+
     res.json({
-      data: filtered,
+      data,
       pagination: { page, limit, total: countResult[0]?.total ?? 0, totalPages: Math.ceil((countResult[0]?.total ?? 0) / limit) },
     });
   },
@@ -248,6 +415,8 @@ router.get(
 router.patch(
   "/marketplace/listings/:id",
   validate({ params: listingIdParams, body: updateListingSchema }),
+  requirePermission("marketplace", "publish"),
+  auditWrite("marketplace_listing"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -279,6 +448,8 @@ router.patch(
 router.post(
   "/marketplace/listings/:id/submit",
   validate({ params: listingIdParams }),
+  requirePermission("marketplace", "publish"),
+  auditWrite("marketplace_listing", "submit"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -304,6 +475,8 @@ router.post(
 router.post(
   "/marketplace/listings/:id/publish",
   validate({ params: listingIdParams }),
+  requirePermission("marketplace", "publish"),
+  auditWrite("marketplace_listing", "publish"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -345,6 +518,8 @@ router.post(
 router.post(
   "/marketplace/listings/:id/unpublish",
   validate({ params: listingIdParams }),
+  requirePermission("marketplace", "publish"),
+  auditWrite("marketplace_listing", "unpublish"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -366,6 +541,8 @@ router.post(
 router.delete(
   "/marketplace/listings/:id",
   validate({ params: listingIdParams }),
+  requirePermission("marketplace", "publish"),
+  auditWrite("marketplace_listing"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -417,6 +594,7 @@ router.post(
   "/organisations/:orgId/marketplace/listings/:id/ratings",
   validate({ params: z.object({ orgId: z.string().uuid(), id: z.string().uuid() }), body: createRatingSchema }),
   tenantContext,
+  auditWrite("marketplace_rating"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const listingId = req.params.id as string;
@@ -485,6 +663,7 @@ router.post(
   "/organisations/:orgId/marketplace/listings/:id/install",
   validate({ params: z.object({ orgId: z.string().uuid(), id: z.string().uuid() }), body: installSchema }),
   tenantContext,
+  auditWrite("marketplace_install", "install"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const listingId = req.params.id as string;
@@ -571,6 +750,7 @@ router.post(
   "/organisations/:orgId/marketplace/installations/:installId/uninstall",
   validate({ params: z.object({ orgId: z.string().uuid(), installId: z.string().uuid() }) }),
   tenantContext,
+  auditWrite("marketplace_install", "uninstall"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const installId = req.params.installId as string;

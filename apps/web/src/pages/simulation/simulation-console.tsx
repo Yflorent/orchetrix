@@ -7,6 +7,7 @@ import {
   TooltipProvider,
 } from "@orchestrix/ui";
 import { pageTransition, fadeIn, listStagger, cardHover } from "@orchestrix/ui";
+import { MISSION_STATUS_COLORS } from "@orchestrix/shared";
 import { useSimulationConsole } from "./use-simulation-console.js";
 import type {
   TimelineEvent,
@@ -59,15 +60,6 @@ const EVENT_TYPE_ICONS: Record<string, string> = {
   pulse_start: "⚡",
   pulse_end: "✅",
   error: "❌",
-};
-
-const MISSION_STATUS_COLORS: Record<string, string> = {
-  todo: "#a78bfa",
-  in_progress: "#6366f1",
-  in_review: "#06b6d4",
-  done: "#22c55e",
-  blocked: "#ef4444",
-  cancelled: "#6b7280",
 };
 
 export function SimulationConsolePage() {
@@ -134,7 +126,7 @@ export function SimulationConsolePage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">
+            <h1 className="text-xl font-medium text-[var(--color-text-primary)] tracking-tight">
               Console de Simulation
             </h1>
             <p className="text-sm text-[var(--color-text-tertiary)] mt-1">{data.name}</p>

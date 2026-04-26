@@ -41,9 +41,9 @@ const RATING_OPTIONS = [
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-primary-100 text-primary-800 px-2.5 py-0.5 text-xs font-medium">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-info-bg)] text-[var(--color-border-focus)] px-2.5 py-0.5 text-xs font-medium">
       {label}
-      <button onClick={onRemove} className="ml-0.5 hover:text-primary-600 cursor-pointer">
+      <button onClick={onRemove} className="ml-0.5 hover:text-[var(--color-border-focus)] cursor-pointer">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
           <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
@@ -277,7 +277,7 @@ export function StorePage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Store de capacités</h1>
+            <h1 className="text-xl font-medium text-[var(--color-text-primary)] tracking-tight">Store de capacités</h1>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
               {total} capacité{total !== 1 ? "s" : ""} disponible{total !== 1 ? "s" : ""}
               {hasActiveFilters && " (filtrées)"}

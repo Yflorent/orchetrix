@@ -1,9 +1,10 @@
 import express, { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
 import { ApiError } from "../../errors/index.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import { logger } from "../../utils/logger.js";
 import {
   buildDiscordAuthUrl,
@@ -37,6 +38,7 @@ import {
 } from "../../services/bot.js";
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 const providerEnum = z.enum(INTEGRATION_PROVIDERS as [IntegrationProvider, ...IntegrationProvider[]]);
 
@@ -89,6 +91,18 @@ const botPostBody = z.object({
   components: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 
+// ── Org-scoped summary ────────────────────────────────────
+
+router.get(
+  "/organisations/:orgId/integrations",
+  authenticate,
+  validate({ params: orgParams }),
+  tenantContext,
+  async (_req: Request, res: Response) => {
+    res.json({ data: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } });
+  },
+);
+
 // ── Authenticated CRUD ──────────────────────────────────────
 
 router.get(
@@ -108,6 +122,7 @@ router.post(
   authenticate,
   validate({ params: orgParams, body: createChannelBody }),
   tenantContext,
+  auditWrite("integration_channel"),
   async (req: Request, res: Response) => {
     const body = createChannelBody.parse(req.body);
     const row = await createChannel({ organisationId: req.organisationId!, ...body });
@@ -132,6 +147,7 @@ router.patch(
   authenticate,
   validate({ params: channelIdParams, body: updateChannelBody }),
   tenantContext,
+  auditWrite("integration_channel"),
   async (req: Request, res: Response) => {
     const { channelId } = channelIdParams.parse(req.params);
     const updates = updateChannelBody.parse(req.body);
@@ -145,6 +161,7 @@ router.delete(
   authenticate,
   validate({ params: channelIdParams }),
   tenantContext,
+  auditWrite("integration_channel"),
   async (req: Request, res: Response) => {
     const { channelId } = channelIdParams.parse(req.params);
     await deleteChannel(channelId, req.organisationId!);
@@ -157,6 +174,7 @@ router.post(
   authenticate,
   validate({ params: channelIdParams, body: testChannelBody }),
   tenantContext,
+  auditWrite("integration_channel", "test"),
   async (req: Request, res: Response) => {
     const { channelId } = channelIdParams.parse(req.params);
     const body = testChannelBody.parse(req.body);
@@ -192,6 +210,7 @@ router.delete(
   authenticate,
   validate({ params: installIdParams }),
   tenantContext,
+  auditWrite("integration_install", "revoke"),
   async (req: Request, res: Response) => {
     const { installId } = installIdParams.parse(req.params);
     const row = await revokeInstall(installId, req.organisationId!);
@@ -247,6 +266,7 @@ router.post(
   authenticate,
   validate({ params: channelIdParams, body: botPostBody }),
   tenantContext,
+  auditWrite("integration_channel", "post_message"),
   async (req: Request, res: Response) => {
     const { channelId } = channelIdParams.parse(req.params);
     const body = botPostBody.parse(req.body);

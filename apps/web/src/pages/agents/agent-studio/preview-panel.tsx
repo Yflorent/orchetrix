@@ -2,11 +2,18 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import type { Node, Edge } from "@xyflow/react";
 import { cn } from "@orchestrix/ui";
 import { NODE_COLORS, type WorkflowNodeData, type WorkflowEdgeData } from "./types.js";
+import type { WorkflowRunRow } from "./use-workflow-templates.js";
 
 interface PreviewPanelProps {
   nodes: Node<WorkflowNodeData>[];
   edges: Edge<WorkflowEdgeData>[];
   onSimulationStateChange: (running: boolean, activeNodeId: string | null) => void;
+  /** When provided, "Simuler" dispatches a real run via API and polls it.
+   * When null, falls back to the client-side animated simulation (for unsaved
+   * templates where no server run exists yet). */
+  templateId: string | null;
+  runTemplate?: (templateId: string) => Promise<WorkflowRunRow>;
+  getRun?: (runId: string) => Promise<WorkflowRunRow>;
 }
 
 interface SimStep {
@@ -44,22 +51,101 @@ function buildExecutionOrder(nodes: Node<WorkflowNodeData>[], edges: Edge<Workfl
   return steps;
 }
 
-export function PreviewPanel({ nodes, edges, onSimulationStateChange }: PreviewPanelProps) {
+export function PreviewPanel({
+  nodes,
+  edges,
+  onSimulationStateChange,
+  templateId,
+  runTemplate,
+  getRun,
+}: PreviewPanelProps) {
   const [isRunning, setIsRunning] = useState(false);
   const [steps, setSteps] = useState<SimStep[]>([]);
   const [_currentStep, setCurrentStep] = useState(-1);
+  const [runError, setRunError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollStopRef = useRef(false);
   const [speed, setSpeed] = useState<number>(1000);
 
   const executionOrder = useMemo(() => buildExecutionOrder(nodes, edges), [nodes, edges]);
 
   useEffect(() => {
     return () => {
+      pollStopRef.current = true;
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, []);
 
-  const startSimulation = () => {
+  const startRemoteSimulation = async () => {
+    if (!templateId || !runTemplate || !getRun) return;
+    setRunError(null);
+    const simSteps: SimStep[] = executionOrder.map((s) => ({ ...s, status: "pending" as const }));
+    setSteps(simSteps);
+    setCurrentStep(0);
+    setIsRunning(true);
+    pollStopRef.current = false;
+
+    let run: WorkflowRunRow;
+    try {
+      run = await runTemplate(templateId);
+    } catch (err) {
+      setRunError(err instanceof Error ? err.message : "Run failed to start");
+      setIsRunning(false);
+      onSimulationStateChange(false, null);
+      return;
+    }
+
+    // Poll every 400ms — typical mock agent runs complete in <2s, Claude/HTTP
+    // adapters take up to 30s so this loop supports both without tuning.
+    while (!pollStopRef.current) {
+      try {
+        run = await getRun(run.id);
+      } catch (err) {
+        setRunError(err instanceof Error ? err.message : "Run poll failed");
+        break;
+      }
+
+      setSteps((prev) =>
+        prev.map((s) => {
+          const res = run.nodeResults[s.nodeId];
+          if (!res) return s;
+          return {
+            ...s,
+            status:
+              res.status === "completed"
+                ? "done"
+                : res.status === "failed"
+                  ? "error"
+                  : res.status === "running"
+                    ? "running"
+                    : "pending",
+            duration:
+              res.startedAt && res.completedAt
+                ? new Date(res.completedAt).getTime() - new Date(res.startedAt).getTime()
+                : undefined,
+          };
+        }),
+      );
+
+      if (run.currentNodeId) {
+        onSimulationStateChange(true, run.currentNodeId);
+      }
+
+      if (run.status === "completed" || run.status === "failed" || run.status === "cancelled") {
+        if (run.status === "failed") {
+          setRunError(run.errorMessage ?? "Workflow failed");
+        }
+        break;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+
+    setIsRunning(false);
+    onSimulationStateChange(false, null);
+  };
+
+  const startClientSimulation = () => {
     if (executionOrder.length === 0) return;
     const simSteps: SimStep[] = executionOrder.map((s) => ({ ...s, status: "pending" as const }));
     if (simSteps.length === 0) return;
@@ -81,11 +167,15 @@ export function PreviewPanel({ nodes, edges, onSimulationStateChange }: PreviewP
         const currItem = next[step];
         if (currItem) {
           next[step] = { ...currItem, status: "running" };
-          onSimulationStateChange(true, currItem.nodeId);
         }
         return next;
       });
       setCurrentStep(step);
+
+      const currItem = executionOrder[step];
+      if (currItem) {
+        onSimulationStateChange(true, currItem.nodeId);
+      }
 
       if (step >= executionOrder.length) {
         if (intervalRef.current) clearInterval(intervalRef.current);
@@ -95,7 +185,19 @@ export function PreviewPanel({ nodes, edges, onSimulationStateChange }: PreviewP
     }, speed);
   };
 
+  const startSimulation = () => {
+    setRunError(null);
+    // Saved template + hooks available → real backend run. Otherwise fall back
+    // to the animated client preview so an in-progress draft is still testable.
+    if (templateId && runTemplate && getRun) {
+      void startRemoteSimulation();
+    } else {
+      startClientSimulation();
+    }
+  };
+
   const stopSimulation = () => {
+    pollStopRef.current = true;
     if (intervalRef.current) clearInterval(intervalRef.current);
     setIsRunning(false);
     setCurrentStep(-1);
@@ -207,6 +309,12 @@ export function PreviewPanel({ nodes, edges, onSimulationStateChange }: PreviewP
           <p className="text-[10px] text-[var(--color-text-tertiary)]">
             {isValid ? "Cliquez sur Simuler pour voir le workflow en action" : "Ajoutez un Debut, une Fin et au moins un Agent pour simuler"}
           </p>
+        </div>
+      )}
+
+      {runError && (
+        <div className="px-4 py-2 border-t border-red-200 bg-red-50">
+          <p className="text-[11px] text-red-700">Erreur: {runError}</p>
         </div>
       )}
     </div>

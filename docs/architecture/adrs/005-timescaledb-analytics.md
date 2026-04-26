@@ -1,7 +1,8 @@
 # ADR-005: TimescaleDB pour les Métriques et Analytics
 
-**Statut:** Accepté
+**Statut:** Partiellement implémenté
 **Date:** 2026-04-11
+**Mise à jour:** 2026-04-19
 **Décideurs:** Software Architect
 
 ## Contexte
@@ -28,9 +29,16 @@ Utiliser **TimescaleDB** (extension PostgreSQL) pour le stockage et l'agrégatio
 - **PostgreSQL nu**: fonctionne mais sans les optimisations de partitionnement et d'agrégation continue
 - **Prometheus long-term**: conçu pour les métriques infra, pas les métriques métier custom
 
-## Conséquences
+## État d'implémentation (avril 2026)
 
-- L'image Docker utilise `timescale/timescaledb` au lieu de `postgres`
-- Les métriques brutes ont une rétention courte (30 jours), les agrégats plus longue (2 ans)
-- Les requêtes analytics utilisent les vues matérialisées pour les performances
+- **Docker-compose utilise `postgres:17-alpine`**, pas encore `timescale/timescaledb`. La migration vers l'image TimescaleDB reste à faire.
+- Les métriques sont stockées dans des tables Drizzle classiques (`metrics_raw`, `metrics_hourly`, `metrics_daily`) avec agrégation applicative, pas via hypertables ni vues matérialisées continues.
+- Les fonctions TimescaleDB (`time_bucket`, compression, rétention automatique) ne sont pas encore utilisées.
+- En mode PGlite (dev local), les métriques utilisent les mêmes tables simples.
+
+## Conséquences (cible)
+
+- L'image Docker utilisera `timescale/timescaledb` au lieu de `postgres`
+- Les métriques brutes auront une rétention courte (30 jours), les agrégats plus longue (2 ans)
+- Les requêtes analytics utiliseront les vues matérialisées pour les performances
 - En mode dev local (PGlite), TimescaleDB n'est pas disponible — les métriques sont stockées dans une table simple avec agrégation manuelle

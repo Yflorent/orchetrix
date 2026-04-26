@@ -1,8 +1,31 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PulseTrigger } from "@orchestrix/shared";
 import { apiFetch } from "../../lib/api.js";
 import { useCurrentOrgId } from "../../lib/org-context.js";
+import { useRealtimeEvent } from "../../lib/realtime.js";
+
+interface PulseUpdatePayload {
+  pulseId: string;
+  agentId: string;
+  organisationId: string;
+  missionId: string | null;
+  status: string;
+  finishedAt: string | null;
+}
+
+interface PulseLogChunkPayload {
+  pulseId: string;
+  stream: "stdout" | "stderr";
+  chunk: string;
+  at: string;
+}
+
+export interface PulseStreamChunk {
+  stream: "stdout" | "stderr";
+  text: string;
+  at: string;
+}
 
 export interface PulseListItem {
   id: string;
@@ -118,6 +141,7 @@ interface UsePulsesResult {
 
 export function usePulses({ filters, sorts }: UsePulsesOptions): UsePulsesResult {
   const orgId = useCurrentOrgId();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
 
   const queryKey = ["pulses", orgId, filters.status, filters.search];
@@ -131,6 +155,15 @@ export function usePulses({ filters, sorts }: UsePulsesOptions): UsePulsesResult
         `/api/v1/organisations/${orgId}/pulses?${params}`,
       ).then((res) => res.data);
     },
+  });
+
+  // Any pulse status change in the org invalidates every `pulses` list query,
+  // regardless of filters — tanstack matches on key prefix.
+  useRealtimeEvent<PulseUpdatePayload>("pulse:updated", (payload) => {
+    if (payload.organisationId !== orgId) return;
+    queryClient.invalidateQueries({ queryKey: ["pulses"] });
+    queryClient.invalidateQueries({ queryKey: ["pulse-run", payload.pulseId] });
+    queryClient.invalidateQueries({ queryKey: ["pulse-run-logs", payload.pulseId] });
   });
 
   const allFiltered = useMemo(() => {
@@ -163,6 +196,7 @@ export function usePulses({ filters, sorts }: UsePulsesOptions): UsePulsesResult
 interface UsePulseDetailResult {
   pulse: PulseDetail | null;
   logs: PulseLog[];
+  streamChunks: PulseStreamChunk[];
   loading: boolean;
   logsLoading: boolean;
   error: string | null;
@@ -172,6 +206,24 @@ interface UsePulseDetailResult {
 
 export function usePulseDetail(runId: string | undefined): UsePulseDetailResult {
   const queryClient = useQueryClient();
+  const [streamChunks, setStreamChunks] = useState<PulseStreamChunk[]>([]);
+
+  // Fresh pulse id → new stream buffer. Swapping runIds on the same component
+  // (e.g. navigating pulse-detail → pulse-detail via <Link>) used to bleed
+  // the old stream into the new view.
+  useEffect(() => {
+    setStreamChunks([]);
+  }, [runId]);
+
+  useRealtimeEvent<PulseLogChunkPayload>("pulse:log:chunk", (payload) => {
+    if (!runId || payload.pulseId !== runId) return;
+    setStreamChunks((prev) => {
+      // Cap memory use for very chatty runs; the full transcript is still
+      // available in pulses.metadata.output once the pulse completes.
+      const next = [...prev, { stream: payload.stream, text: payload.chunk, at: payload.at }];
+      return next.length > 500 ? next.slice(-500) : next;
+    });
+  });
 
   const { data: pulse = null, isLoading: loading, error } = useQuery({
     queryKey: ["pulse-run", runId],
@@ -183,9 +235,18 @@ export function usePulseDetail(runId: string | undefined): UsePulseDetailResult 
     },
   });
 
+  // Socket push complements the polling fallback: the UI reacts immediately
+  // when the worker publishes a status transition, and the polling stops
+  // itself once the query sees a terminal status.
+  useRealtimeEvent<PulseUpdatePayload>("pulse:updated", (payload) => {
+    if (!runId || payload.pulseId !== runId) return;
+    queryClient.invalidateQueries({ queryKey: ["pulse-run", runId] });
+    queryClient.invalidateQueries({ queryKey: ["pulse-run-logs", runId] });
+  });
+
   const { data: logs = [], isLoading: logsLoading, refetch: refetchLogs } = useQuery({
     queryKey: ["pulse-run-logs", runId],
-    queryFn: () => apiFetch<{ data: PulseLog[] }>(`/api/v1/pulse-runs/${runId}/logs`).then((r) => r.data),
+    queryFn: () => apiFetch<PulseLog[]>(`/api/v1/pulse-runs/${runId}/logs`),
     enabled: !!runId,
     refetchInterval: () => {
       const pulseStatus = queryClient.getQueryData<PulseDetail>(["pulse-run", runId])?.status;
@@ -204,6 +265,7 @@ export function usePulseDetail(runId: string | undefined): UsePulseDetailResult 
   return {
     pulse,
     logs,
+    streamChunks,
     loading,
     logsLoading,
     error: error ? (error instanceof Error ? error.message : "Erreur inconnue") : null,
@@ -233,6 +295,7 @@ interface TriggerPulseParams {
   agentId: string;
   trigger: PulseTrigger;
   missionId?: string;
+  prompt?: string;
   config?: Record<string, unknown>;
   dryRun?: boolean;
 }

@@ -5,3 +5,16 @@ dist/
 .env
 .env.*
 !.env.example
+playwright-report/
+test-results/
+blob-report/
+
+# Local PGlite data + Windows MSYS bash crash dumps
+**/data/pglite/
+*.stackdump
+
+# Local Claude config (per-user)
+.claude/
+
+# Temporary smoke-test config
+playwright.api-only.config.ts

@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useNotifications } from "../pages/notifications/use-notifications.js";
+import { useGlobalRealtime } from "../lib/use-global-realtime.js";
 import { useOrgStore, useCurrentOrgId } from "../lib/org-context.js";
 import { apiFetch } from "../lib/api.js";
 import { BudgetBadge } from "../components/budget-badge.js";
@@ -72,6 +73,19 @@ const navItems: NavItem[] = [
       { label: "Mes organisations", href: "/organisations" },
       { label: "Organigramme", href: "/organisations/orgchart" },
       { label: "Nouvelle", href: "/organisations/new" },
+    ],
+  },
+  {
+    label: "Agents",
+    href: "/agents",
+    icon: (
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+      </svg>
+    ),
+    children: [
+      { label: "Tous les agents", href: "/agents" },
+      { label: "Agent Studio", href: "/agents/studio" },
     ],
   },
   {
@@ -266,6 +280,7 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { unreadCount } = useNotifications();
+  useGlobalRealtime();
 
   const navItemsWithBadge = useMemo(
     () =>
@@ -303,7 +318,7 @@ export function AppLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)] flex">
+    <div className="min-h-screen bg-[var(--color-bg-primary)] flex">
       <Sidebar
         items={navItemsWithBadge}
         currentPath={location.pathname}

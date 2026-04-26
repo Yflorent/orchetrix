@@ -1,10 +1,12 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { eq, and, isNull, ilike, sql, count } from "drizzle-orm";
-import { getDatabase, organisations } from "@orchestrix/db";
+import { eq, and, isNull, ilike, count } from "drizzle-orm";
+import { getDatabase, organisations, agents } from "@orchestrix/db";
+import { ORGANISATION_TEMPLATES, type AgentNode } from "@orchestrix/shared";
 import { authenticate } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validation.js";
 import { ApiError } from "../../errors/index.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 
 const router = Router();
 
@@ -51,9 +53,11 @@ const createOrganisationSchema = z.object({
     .string()
     .min(1)
     .max(63)
-    .regex(/^[a-z0-9-]+$/),
+    .regex(/^[a-z0-9-]+$/, "Slug must contain only lowercase letters, numbers, and hyphens"),
   template: templateEnum.optional().default("startup"),
   logoUrl: z.string().url().nullish(),
+  workspacePath: z.string().max(1024).optional(),
+  repoUrl: z.string().url().max(2048).optional(),
 });
 
 const updateOrganisationSchema = z.object({
@@ -62,9 +66,9 @@ const updateOrganisationSchema = z.object({
     .string()
     .min(1)
     .max(63)
-    .regex(/^[a-z0-9-]+$/)
+    .regex(/^[a-z0-9-]+$/, "Slug must contain only lowercase letters, numbers, and hyphens")
     .optional(),
-  settings: z.record(z.unknown()).optional(),
+  settings: z.record(z.string(), z.unknown()).optional(),
   logoUrl: z.string().url().nullish(),
 });
 
@@ -84,8 +88,9 @@ router.use(authenticate);
 router.post(
   "/",
   validate({ body: createOrganisationSchema }),
+  auditWrite("organisation"),
   async (req: Request, res: Response) => {
-    const { name, slug, template, logoUrl } = req.body;
+    const { name, slug, template, logoUrl, workspacePath, repoUrl } = req.body;
     const db = getDatabase();
 
     const existing = await db
@@ -101,7 +106,15 @@ router.post(
       );
     }
 
-    const templateConfig = TEMPLATES[template as string] ?? TEMPLATES.startup;
+    const templateConfig = TEMPLATES[template as string] ?? TEMPLATES["startup"];
+
+    const settings: Record<string, unknown> = { ...templateConfig!.settings };
+    if (workspacePath || repoUrl) {
+      settings.workspace = {
+        ...(workspacePath ? { cwd: workspacePath } : {}),
+        ...(repoUrl ? { repoUrl } : {}),
+      };
+    }
 
     const [org] = await db
       .insert(organisations)
@@ -109,10 +122,40 @@ router.post(
         name,
         slug,
         templateType: template,
-        settings: templateConfig.settings,
+        settings,
         logoUrl: logoUrl ?? null,
       })
       .returning();
+
+    const tpl = ORGANISATION_TEMPLATES.find((t) => t.id === template);
+    if (tpl) {
+      const agentIdMap = new Map<string, string>();
+      const flattenAgents = (
+        node: AgentNode,
+        parentKey: string | null,
+      ): { name: string; role: string; reportsToKey: string | null; key: string }[] => {
+        const result = [{ name: node.name, role: node.role, reportsToKey: parentKey, key: node.id }];
+        for (const child of node.children ?? []) {
+          result.push(...flattenAgents(child, node.id));
+        }
+        return result;
+      };
+      const flat = flattenAgents(tpl.orgChart, null);
+      for (const a of flat) {
+        const [inserted] = await db
+          .insert(agents)
+          .values({
+            organisationId: org!.id,
+            name: a.name,
+            role: a.role,
+            adapterType: "claude",
+            adapterConfig: {},
+            reportsTo: a.reportsToKey ? agentIdMap.get(a.reportsToKey) ?? null : null,
+          })
+          .returning();
+        agentIdMap.set(a.key, inserted!.id);
+      }
+    }
 
     res.status(201).json(org);
   },
@@ -137,7 +180,7 @@ router.get(
 
     const where = and(...conditions);
 
-    const [items, [{ total }]] = await Promise.all([
+    const [items, countResult] = await Promise.all([
       db
         .select()
         .from(organisations)
@@ -150,6 +193,8 @@ router.get(
         .from(organisations)
         .where(where),
     ]);
+
+    const total = countResult[0]?.total ?? 0;
 
     res.json({
       data: items,
@@ -174,7 +219,7 @@ router.get(
       .from(organisations)
       .where(
         and(
-          eq(organisations.id, req.params.id),
+          eq(organisations.id, req.params.id as string),
           isNull(organisations.archivedAt),
         ),
       )
@@ -194,6 +239,7 @@ router.get(
 router.patch(
   "/:id",
   validate({ params: orgIdParams, body: updateOrganisationSchema }),
+  auditWrite("organisation"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { name, slug, settings, logoUrl } = req.body;
@@ -203,7 +249,7 @@ router.patch(
       .from(organisations)
       .where(
         and(
-          eq(organisations.id, req.params.id),
+          eq(organisations.id, req.params.id as string),
           isNull(organisations.archivedAt),
         ),
       )
@@ -240,7 +286,7 @@ router.patch(
     const [updated] = await db
       .update(organisations)
       .set(updates)
-      .where(eq(organisations.id, req.params.id))
+      .where(eq(organisations.id, req.params.id as string))
       .returning();
 
     res.json(updated);
@@ -250,13 +296,14 @@ router.patch(
 router.delete(
   "/:id",
   validate({ params: orgIdParams }),
+  auditWrite("organisation"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
 
     const [existing] = await db
       .select({ id: organisations.id, archivedAt: organisations.archivedAt })
       .from(organisations)
-      .where(eq(organisations.id, req.params.id))
+      .where(eq(organisations.id, req.params.id as string))
       .limit(1);
 
     if (!existing || existing.archivedAt) {
@@ -269,7 +316,7 @@ router.delete(
     await db
       .update(organisations)
       .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(organisations.id, req.params.id));
+      .where(eq(organisations.id, req.params.id as string));
 
     res.status(204).end();
   },

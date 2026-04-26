@@ -9,6 +9,23 @@ import type {
 } from "@orchestrix/shared";
 import { apiFetch } from "../../lib/api.js";
 import { useCurrentOrgId } from "../../lib/org-context.js";
+import { useRealtimeEvent } from "../../lib/realtime.js";
+
+interface MissionUpdatePayload {
+  missionId: string;
+  organisationId: string;
+  status?: string;
+  assigneeAgentId?: string | null;
+}
+
+interface PulseUpdatePayload {
+  pulseId: string;
+  agentId: string;
+  organisationId: string;
+  missionId: string | null;
+  status: string;
+  finishedAt: string | null;
+}
 
 const PAGE_SIZE = 50;
 
@@ -76,6 +93,7 @@ interface UseMissionsResult {
 
 export function useMissions({ filters, sorts }: UseMissionsOptions): UseMissionsResult {
   const orgId = useCurrentOrgId();
+  const qc = useQueryClient();
   const [page, setPage] = useState(0);
 
   const queryKey = ["missions", orgId, filters.search, filters.status, filters.priority];
@@ -91,6 +109,20 @@ export function useMissions({ filters, sorts }: UseMissionsOptions): UseMissions
         `/api/v1/organisations/${orgId}/missions?${params}`,
       ).then((res) => res.data);
     },
+  });
+
+  useRealtimeEvent<MissionUpdatePayload>("mission:updated", (payload) => {
+    if (payload.organisationId !== orgId) return;
+    qc.invalidateQueries({ queryKey: ["missions"] });
+    qc.invalidateQueries({ queryKey: ["mission", payload.missionId] });
+  });
+
+  // Pulse transitions on a mission-linked agent often reflect mission progress
+  // (status bubble, last-run timestamp etc.), so refresh the list too.
+  useRealtimeEvent<PulseUpdatePayload>("pulse:updated", (payload) => {
+    if (payload.organisationId !== orgId) return;
+    if (!payload.missionId) return;
+    qc.invalidateQueries({ queryKey: ["missions"] });
   });
 
   const allFiltered = useMemo(() => {

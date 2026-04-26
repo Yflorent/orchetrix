@@ -7,10 +7,11 @@ const cardVariants = cva(
   {
     variants: {
       variant: {
-        default: "shadow-sm",
+        // No shadow by default — Linear/Notion style uses only a 1px border.
+        default: "",
         interactive:
-          "shadow-sm cursor-pointer hover:shadow-md hover:border-[var(--color-border-hover)] transition-all",
-        stat: "shadow-xs",
+          "cursor-pointer hover:border-[var(--color-border-hover)] hover:bg-[var(--color-surface-hover)] transition-colors",
+        stat: "",
         flat: "",
       },
     },

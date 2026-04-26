@@ -1,0 +1,94 @@
+# Changelog
+
+Toutes les modifications notables du projet Orchestrix sont documentees dans ce fichier.
+
+Le format est base sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
+
+## [Unreleased]
+
+### Ajoute
+- Persistance de l'organisation selectionnee dans le store Zustand avec menu deroulant org-switcher
+- Widgets du dashboard analytics connectes aux donnees API reelles via hook useWidgetData
+- Mode co-creation temps reel avec suivi de curseurs et historique de modifications
+- Synchronisation WebSocket temps reel pour les commentaires collaboratifs
+- Notifications push navigateur avec synchronisation WebSocket temps reel
+- Agent Studio : editeur visuel de workflows avec canvas React Flow
+- Configuration LLM par agent (selection modele, prompt systeme, parametres)
+- Badge de notifications non lues dans la navigation
+- Bot interactif Slack/Discord avec decouverte de canaux et API posting
+
+### Corrige
+- Organigramme scope sur l'organisation selectionnee avec donnees API reelles
+- Ecouteur wheel natif avec option passive explicite dans le Gantt timeline
+- Valeurs par defaut de secours pour AgentNodeComponent (prevention TypeError)
+- Formulaire et bouton de soumission toujours visibles sur /organisations/new
+- Resolution de 39 erreurs de types TypeScript dans le package API
+- Remplacement de toutes les importations de donnees mock par des appels API reels
+
+### Tests
+- Tests exhaustifs du moteur de notifications
+
+## [0.1.0] - 2026-04-18
+
+### Ajoute
+
+#### Core
+- Systeme d'authentification complet (register, login, refresh, logout) avec JWT
+- Gestion des organisations avec templates (Startup, Agence, Enterprise)
+- Organigramme interactif avec drag-and-drop et indicateurs temps reel
+- Gestion des agents avec roles hierarchiques (CEO, CTO, Director, Manager, IC)
+
+#### Missions
+- CRUD complet des missions avec statuts (backlog, todo, in_progress, in_review, done, blocked, cancelled)
+- Tableau Kanban avec drag-and-drop
+- Vue Timeline/Gantt avec dependances visuelles
+- Graphe de dependances interactif
+- Systeme de checkout atomique avec detection de conflits
+- Commentaires avec @mentions et reactions emoji
+- Sous-missions et decomposition hierarchique
+
+#### Pulse Engine
+- Cycles d'execution periodiques avec intervalle configurable
+- Declenchement manuel cible par agent
+- Dashboard temps reel via WebSocket (Socket.io)
+- Heatmap d'activite par agent (7 jours)
+- Mode simulation (sandbox) pour tests sans impact production
+- Systeme de replay pour debug et analyse
+
+#### Analytics
+- Dashboard KPI configurable (velocite, throughput, cout par mission)
+- Metriques time-series avec tendances historiques
+- Alertes intelligentes (sous-performance, depassement budget, blocages en cascade)
+- Export CSV et PDF des rapports
+
+#### Gouvernance
+- RBAC avec permissions granulaires par ressource
+- Approbations multi-niveaux avec workflow configurable
+- Journaux d'audit avec politique de retention
+- SSO/SAML (Google, Microsoft, Okta)
+- Gestion des secrets chiffree (Vault)
+
+#### Collaboration
+- Notifications multi-canal (in-app, email, Slack, Discord)
+- Centre de notifications avec filtres et actions rapides
+- Mode co-creation humain-agent avec indicateurs de presence
+- Partage de contexte inter-agents
+
+#### Knowledge & Capabilities
+- Base de connaissances vectorisee (pgvector)
+- Systeme de capacites versionnees avec heritage
+- Marketplace de plugins et templates communautaires
+- Gestion documentaire avec tags et apercu
+
+#### Integrations
+- Canaux email (SMTP, SendGrid) avec templates et digest
+- Integration Slack et Discord
+- Adaptateurs multi-LLM (Claude, Codex, Gemini)
+- API HTTP pour integrations custom
+
+#### Infrastructure
+- Support PGlite (zero-config) et PostgreSQL 17
+- Monorepo avec Turborepo et pnpm workspaces
+- Interface PWA responsive mobile-first
+- Navigation adaptative mobile avec gestes
+- Support i18n bilingue (FR/EN)

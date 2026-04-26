@@ -1,17 +1,19 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { createApp } from "../../server.js";
-import { getDatabase, closeDatabase, organisations } from "@orchestrix/db";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import {
+  applyMigrations,
+  closeDatabase,
+  getDatabase,
+  getPgliteInstance,
+  organisations,
+} from "@orchestrix/db";
 import type { Express } from "express";
 
 const JWT_SECRET = "orchestrix-dev-secret-change-in-production";
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function authHeader(sub = "00000000-0000-4000-a000-000000000001") {
   const token = jwt.sign({ sub }, JWT_SECRET, { expiresIn: "1h" });
@@ -28,11 +30,9 @@ beforeAll(async () => {
   process.env.NODE_ENV = "test";
 
   const db = getDatabase();
-  const migrationsFolder = resolve(
-    __dirname,
-    "../../../../../packages/db/src/migrations",
-  );
-  await migrate(db as Parameters<typeof migrate>[0], { migrationsFolder });
+  const pg = getPgliteInstance();
+  if (!pg) throw new Error("Expected PGlite-backed db in tests");
+  await applyMigrations(pg);
 
   app = createApp();
 

@@ -80,9 +80,9 @@ export function MissionCard({ mission, isDragging }: MissionCardProps) {
         {mission.title}
       </p>
 
-      {mission.labels.length > 0 && (
+      {(mission.labels?.length ?? 0) > 0 && (
         <div className="flex flex-wrap gap-1 mb-2">
-          {mission.labels.slice(0, 3).map((label) => (
+          {(mission.labels ?? []).slice(0, 3).map((label) => (
             <span
               key={label.id}
               className="inline-flex items-center rounded-full px-1.5 py-0 text-[10px] font-medium"
@@ -94,9 +94,9 @@ export function MissionCard({ mission, isDragging }: MissionCardProps) {
               {label.name}
             </span>
           ))}
-          {mission.labels.length > 3 && (
+          {(mission.labels?.length ?? 0) > 3 && (
             <span className="text-[10px] text-[var(--color-text-tertiary)]">
-              +{mission.labels.length - 3}
+              +{(mission.labels?.length ?? 0) - 3}
             </span>
           )}
         </div>
@@ -122,7 +122,7 @@ export function MissionCard({ mission, isDragging }: MissionCardProps) {
           <span
             className={`text-[11px] font-medium ${
               isOverdue(mission.dueDate)
-                ? "text-[#dc2626]"
+                ? "text-[var(--color-danger)]"
                 : isDueSoon(mission.dueDate)
                   ? "text-[#d97706]"
                   : "text-[var(--color-text-tertiary)]"

@@ -19,14 +19,25 @@ declare global {
   }
 }
 
+const DEV_USER_ID = "00000000-0000-4000-8000-000000000001";
+
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+  const env = getEnv();
+
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) {
+    if (
+      (env.NODE_ENV === "development" || env.NODE_ENV === "test") &&
+      env.ALLOW_DEV_AUTH &&
+      req.headers["x-dev-token"] === "dev"
+    ) {
+      req.user = { sub: DEV_USER_ID, role: "admin" };
+      return next();
+    }
     throw ApiError.unauthorized("Missing or malformed Authorization header");
   }
 
   const token = header.slice(7);
-  const env = getEnv();
 
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as JwtPayload;

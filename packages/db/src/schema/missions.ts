@@ -1,8 +1,14 @@
-import { pgTable, uuid, varchar, timestamp, text, integer, date, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, timestamp, text, integer, date, index, uniqueIndex, customType } from 'drizzle-orm/pg-core';
 import { organisations } from './organisations';
 import { agents } from './agents';
 import { users } from './users';
 import { objectifs, projects } from './objectifs';
+
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return 'tsvector';
+  },
+});
 
 export const missions = pgTable('missions', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -13,7 +19,7 @@ export const missions = pgTable('missions', {
   description: text('description'),
   status: varchar('status', { length: 50 }).notNull().default('backlog'),
   priority: varchar('priority', { length: 20 }).notNull().default('medium'),
-  parentId: uuid('parent_id'),
+  parentId: uuid('parent_id').references((): any => missions.id, { onDelete: 'set null' }),
   objectifId: uuid('objectif_id').references(() => objectifs.id, { onDelete: 'set null' }),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
   assigneeAgentId: uuid('assignee_agent_id').references(() => agents.id, { onDelete: 'set null' }),
@@ -26,6 +32,7 @@ export const missions = pgTable('missions', {
   completedAt: timestamp('completed_at', { withTimezone: true }),
   createdByAgentId: uuid('created_by_agent_id').references(() => agents.id),
   createdByUserId: uuid('created_by_user_id').references(() => users.id),
+  searchVector: tsvector('search_vector'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -37,6 +44,7 @@ export const missions = pgTable('missions', {
   index('idx_missions_objectif').on(table.objectifId),
   index('idx_missions_project').on(table.projectId),
   index('idx_missions_identifier').on(table.identifier),
+  index('idx_missions_search').using('gin', table.searchVector),
 ]);
 
 export const missionSequences = pgTable('mission_sequences', {
@@ -76,11 +84,51 @@ export const missionComments = pgTable('mission_comments', {
   authorAgentId: uuid('author_agent_id').references(() => agents.id),
   authorUserId: uuid('author_user_id').references(() => users.id),
   body: text('body').notNull(),
-  parentId: uuid('parent_id'),
+  parentId: uuid('parent_id').references((): any => missionComments.id, { onDelete: 'cascade' }),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+  editCount: integer('edit_count').notNull().default(0),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('idx_comments_mission').on(table.missionId, table.createdAt),
+  index('idx_comments_parent').on(table.parentId),
+]);
+
+export const missionCommentEdits = pgTable('mission_comment_edits', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  commentId: uuid('comment_id').notNull().references(() => missionComments.id, { onDelete: 'cascade' }),
+  previousBody: text('previous_body').notNull(),
+  editedByUserId: uuid('edited_by_user_id').references(() => users.id),
+  editedByAgentId: uuid('edited_by_agent_id').references(() => agents.id),
+  editedAt: timestamp('edited_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('idx_comment_edits_comment').on(table.commentId, table.editedAt),
+]);
+
+export const missionCommentReactions = pgTable('mission_comment_reactions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  commentId: uuid('comment_id').notNull().references(() => missionComments.id, { onDelete: 'cascade' }),
+  emoji: varchar('emoji', { length: 32 }).notNull(),
+  reactorUserId: uuid('reactor_user_id').references(() => users.id, { onDelete: 'cascade' }),
+  reactorAgentId: uuid('reactor_agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('uq_comment_reactions_user').on(table.commentId, table.emoji, table.reactorUserId),
+  uniqueIndex('uq_comment_reactions_agent').on(table.commentId, table.emoji, table.reactorAgentId),
+  index('idx_comment_reactions_comment').on(table.commentId),
+]);
+
+export const missionCommentMentions = pgTable('mission_comment_mentions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  commentId: uuid('comment_id').notNull().references(() => missionComments.id, { onDelete: 'cascade' }),
+  mentionedUserId: uuid('mentioned_user_id').references(() => users.id, { onDelete: 'cascade' }),
+  mentionedAgentId: uuid('mentioned_agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('idx_comment_mentions_comment').on(table.commentId),
+  index('idx_comment_mentions_user').on(table.mentionedUserId),
+  index('idx_comment_mentions_agent').on(table.mentionedAgentId),
 ]);
 
 export const missionDocuments = pgTable('mission_documents', {

@@ -55,6 +55,11 @@ export function auditTrail(req: Request, res: Response, next: NextFunction): voi
     return;
   }
 
+  if ((req as any)._hasExplicitAudit) {
+    next();
+    return;
+  }
+
   const originalJson = res.json.bind(res);
 
   res.json = function (body: unknown) {

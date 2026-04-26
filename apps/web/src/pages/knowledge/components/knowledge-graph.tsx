@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent } from "@orchestrix/ui";
 import { fadeIn } from "@orchestrix/ui";
-import type { KnowledgeDocumentItem } from "../mock-data.js";
+import type { KnowledgeDocumentItem } from "../types.js";
 
 interface KnowledgeGraphProps {
   documents: KnowledgeDocumentItem[];

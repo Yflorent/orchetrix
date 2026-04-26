@@ -1,4 +1,4 @@
-import { eq, and, sql, gte, lte, count, sum } from "drizzle-orm";
+import { eq, and, sql, gte, lte, count, sum, isNotNull } from "drizzle-orm";
 import {
   getDatabase,
   missions,
@@ -108,8 +108,6 @@ export async function getThroughput(
 ) {
   const db = getDatabase();
   const period = filters.period ?? "week";
-  const truncExpr = sql`date_trunc(${period}, ${missions.completedAt})`;
-
   const dateFormat =
     period === "day"
       ? "YYYY-MM-DD"
@@ -120,6 +118,7 @@ export async function getThroughput(
   const conditions = [
     eq(missions.organisationId, orgId),
     eq(missions.status, "done"),
+    isNotNull(missions.completedAt),
     ...buildDateConditions(missions, filters),
   ];
 
@@ -135,60 +134,71 @@ export async function getThroughput(
 
   const where = and(...conditions);
 
-  const throughputData = await db
+  // Pre-bucket in a subquery to avoid PGlite's strict GROUP BY matcher when
+  // the same date_trunc expression appears in SELECT + GROUP BY.
+  const bucketedRows = await db
     .select({
-      period: sql<string>`to_char(${truncExpr}, ${dateFormat})`.as("period"),
-      completed: count().as("completed"),
-      byPriority: sql<Record<string, number>>`jsonb_object_agg(
-        coalesce(${missions.priority}, 'unknown'),
-        1
-      )`.as("by_priority"),
+      bucket: sql<Date>`date_trunc(${period}, ${missions.completedAt})`.as(
+        "bucket",
+      ),
+      priority: sql<string>`coalesce(${missions.priority}, 'unknown')`.as(
+        "priority",
+      ),
     })
-    .from(missions)
-    .where(where)
-    .groupBy(truncExpr)
-    .orderBy(sql`${truncExpr} desc`)
-    .limit(pagination.limit)
-    .offset((pagination.page - 1) * pagination.limit);
-
-  const priorityBreakdown = await db
-    .select({
-      period: sql<string>`to_char(${truncExpr}, ${dateFormat})`.as("period"),
-      priority: missions.priority,
-      count: count(),
-    })
-    .from(missions)
-    .where(where)
-    .groupBy(truncExpr, missions.priority)
-    .orderBy(sql`${truncExpr} desc`);
-
-  const periodMap = new Map<string, Record<string, number>>();
-  for (const row of priorityBreakdown) {
-    if (!periodMap.has(row.period)) {
-      periodMap.set(row.period, {});
-    }
-    periodMap.get(row.period)![row.priority] = row.count;
-  }
-
-  const [totalResult] = await db
-    .select({ total: count() })
     .from(missions)
     .where(where);
 
+  // Aggregate in memory — volumes are bounded by the same WHERE that filters
+  // missions completed in a window, and the throughput widget samples at most
+  // a few hundred rows per call.
+  const periodMap = new Map<string, { completed: number; byPriority: Record<string, number> }>();
+  for (const row of bucketedRows) {
+    const bucketKey = row.bucket instanceof Date ? row.bucket.toISOString() : String(row.bucket);
+    const formattedPeriod = formatBucket(new Date(bucketKey), dateFormat);
+    const entry = periodMap.get(formattedPeriod) ?? { completed: 0, byPriority: {} };
+    entry.completed += 1;
+    entry.byPriority[row.priority] = (entry.byPriority[row.priority] ?? 0) + 1;
+    periodMap.set(formattedPeriod, entry);
+  }
+
+  const allPeriods = Array.from(periodMap.entries())
+    .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
+  const paged = allPeriods.slice(
+    (pagination.page - 1) * pagination.limit,
+    pagination.page * pagination.limit,
+  );
+
   return {
-    data: throughputData.map((row) => ({
-      period: row.period,
-      completed: row.completed,
-      byPriority: periodMap.get(row.period) ?? {},
+    data: paged.map(([periodKey, entry]) => ({
+      period: periodKey,
+      completed: entry.completed,
+      byPriority: entry.byPriority,
     })),
     summary: {
-      totalCompleted: totalResult?.total ?? 0,
+      totalCompleted: bucketedRows.length,
     },
     pagination: {
       page: pagination.page,
       limit: pagination.limit,
     },
   };
+}
+
+function formatBucket(date: Date, dateFormat: "YYYY-MM-DD" | "IYYY-IW" | "YYYY-MM"): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  if (dateFormat === "YYYY-MM-DD") return `${y}-${m}-${d}`;
+  if (dateFormat === "YYYY-MM") return `${y}-${m}`;
+  // ISO week (IYYY-IW)
+  const tmp = new Date(Date.UTC(y, date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = tmp.getUTCDay() || 7;
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(
+    ((tmp.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+  );
+  return `${tmp.getUTCFullYear()}-${String(weekNo).padStart(2, "0")}`;
 }
 
 export async function getAvgTime(
@@ -526,7 +536,6 @@ export async function getPulseStats(
 ) {
   const db = getDatabase();
   const period = filters.period ?? "day";
-  const truncExpr = sql`date_trunc(${period}, ${pulses.createdAt})`;
   const dateFormat =
     period === "day"
       ? "YYYY-MM-DD"
@@ -545,22 +554,43 @@ export async function getPulseStats(
 
   const where = and(...conditions);
 
-  const periodData = await db
+  // Fetch raw rows and bucket in memory — PGlite trips on the same
+  // date_trunc expression appearing in both SELECT and GROUP BY.
+  const rawRows = await db
     .select({
-      period: sql<string>`to_char(${truncExpr}, ${dateFormat})`.as("period"),
-      totalPulses: count().as("total_pulses"),
-      completedPulses: sql<number>`count(*) filter (where ${pulses.status} = 'completed')`,
-      failedPulses: sql<number>`count(*) filter (where ${pulses.status} = 'failed')`,
-      avgDurationMs: sql<number>`round(avg(${pulses.durationMs})::numeric, 0)`,
-      maxDurationMs: sql<number>`max(${pulses.durationMs})`,
-      minDurationMs: sql<number>`min(${pulses.durationMs})`,
+      createdAt: pulses.createdAt,
+      status: pulses.status,
+      durationMs: pulses.durationMs,
     })
     .from(pulses)
-    .where(where)
-    .groupBy(truncExpr)
-    .orderBy(sql`${truncExpr} desc`)
-    .limit(pagination.limit)
-    .offset((pagination.page - 1) * pagination.limit);
+    .where(where);
+
+  const periodMap = new Map<
+    string,
+    { total: number; completed: number; failed: number; durations: number[] }
+  >();
+  for (const row of rawRows) {
+    const bucketKey = formatBucket(row.createdAt as Date, dateFormat);
+    const entry = periodMap.get(bucketKey) ?? {
+      total: 0,
+      completed: 0,
+      failed: 0,
+      durations: [],
+    };
+    entry.total += 1;
+    if (row.status === "completed") entry.completed += 1;
+    if (row.status === "failed") entry.failed += 1;
+    if (typeof row.durationMs === "number") entry.durations.push(row.durationMs);
+    periodMap.set(bucketKey, entry);
+  }
+
+  const sorted = Array.from(periodMap.entries()).sort(([a], [b]) =>
+    a < b ? 1 : a > b ? -1 : 0,
+  );
+  const paged = sorted.slice(
+    (pagination.page - 1) * pagination.limit,
+    pagination.page * pagination.limit,
+  );
 
   const tokenStats = await db
     .select({
@@ -577,14 +607,17 @@ export async function getPulseStats(
   const [totals] = tokenStats;
 
   return {
-    data: periodData.map((r) => ({
-      period: r.period,
-      totalPulses: r.totalPulses,
-      completedPulses: r.completedPulses,
-      failedPulses: r.failedPulses,
-      avgDurationMs: r.avgDurationMs,
-      maxDurationMs: r.maxDurationMs,
-      minDurationMs: r.minDurationMs,
+    data: paged.map(([periodKey, entry]) => ({
+      period: periodKey,
+      totalPulses: entry.total,
+      completedPulses: entry.completed,
+      failedPulses: entry.failed,
+      avgDurationMs:
+        entry.durations.length > 0
+          ? Math.round(entry.durations.reduce((a, b) => a + b, 0) / entry.durations.length)
+          : null,
+      maxDurationMs: entry.durations.length > 0 ? Math.max(...entry.durations) : null,
+      minDurationMs: entry.durations.length > 0 ? Math.min(...entry.durations) : null,
     })),
     summary: {
       totalTokensIn: totals?.totalTokensIn ?? 0,

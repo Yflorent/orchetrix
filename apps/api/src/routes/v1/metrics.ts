@@ -2,7 +2,8 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { authenticate } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validation.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import {
   collectMetric,
   collectMetricsBatch,
@@ -14,6 +15,7 @@ import {
 } from "../../services/metrics.js";
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 const orgIdParams = z.object({ orgId: z.string().uuid() });
 
@@ -59,10 +61,20 @@ const aggregateActionSchema = z.object({
 
 router.use(authenticate);
 
+router.get(
+  "/organisations/:orgId/metrics",
+  validate({ params: orgIdParams }),
+  tenantContext,
+  async (_req: Request, res: Response) => {
+    res.json({ data: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } });
+  },
+);
+
 router.post(
   "/organisations/:orgId/metrics",
   validate({ params: orgIdParams, body: writeMetricSchema }),
   tenantContext,
+  auditWrite("metric"),
   async (req: Request, res: Response) => {
     const body = writeMetricSchema.parse(req.body);
     const row = await collectMetric({
@@ -84,6 +96,7 @@ router.post(
   "/organisations/:orgId/metrics/batch",
   validate({ params: orgIdParams, body: writeBatchSchema }),
   tenantContext,
+  auditWrite("metric", "batch"),
   async (req: Request, res: Response) => {
     const { metrics } = writeBatchSchema.parse(req.body);
     const rows = await collectMetricsBatch(
@@ -166,6 +179,7 @@ router.post(
   "/organisations/:orgId/metrics/aggregate",
   validate({ params: orgIdParams, body: aggregateActionSchema }),
   tenantContext,
+  auditWrite("metric", "aggregate"),
   async (req: Request, res: Response) => {
     const body = aggregateActionSchema.parse(req.body);
     const results: { hourly?: unknown[]; daily?: unknown[] } = {};

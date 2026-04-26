@@ -14,6 +14,8 @@ import {
   emitReadToUser,
   emitAllReadToUser,
   emitUnreadCountToUser,
+  emitUnreadToUser,
+  emitArchivedToUser,
   type NotificationPayload,
 } from "../realtime/socket-server.js";
 import { queueNotificationEmail } from "../email/service.js";
@@ -50,6 +52,7 @@ async function unreadCountForUser(orgId: string, userId: string): Promise<number
         eq(notifications.organisationId, orgId),
         eq(notifications.recipientUserId, userId),
         isNull(notifications.readAt),
+        isNull(notifications.archivedAt),
       ),
     );
   return Number(row?.c ?? 0);
@@ -557,6 +560,7 @@ export interface ListNotificationsFilters {
   agentId?: string;
   type?: string;
   unreadOnly?: boolean;
+  includeArchived?: boolean;
   page?: number;
   limit?: number;
 }
@@ -572,6 +576,7 @@ export async function listNotifications(filters: ListNotificationsFilters) {
   if (filters.agentId) conditions.push(eq(notifications.recipientAgentId, filters.agentId));
   if (filters.type) conditions.push(eq(notifications.type, filters.type));
   if (filters.unreadOnly) conditions.push(isNull(notifications.readAt));
+  if (!filters.includeArchived) conditions.push(isNull(notifications.archivedAt));
 
   const data = await db
     .select()
@@ -615,6 +620,70 @@ export async function markAsRead(notificationId: string, orgId: string, userId: 
     .returning();
 
   emitReadToUser(userId, notificationId);
+  const count = await unreadCountForUser(orgId, userId);
+  emitUnreadCountToUser(userId, count);
+
+  return updated!;
+}
+
+export async function markAsUnread(notificationId: string, orgId: string, userId: string) {
+  const db = getDatabase();
+  const [existing] = await db
+    .select()
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.id, notificationId),
+        eq(notifications.organisationId, orgId),
+      ),
+    )
+    .limit(1);
+  if (!existing) throw ApiError.notFound("NOT_FOUND", "Notification not found");
+  if (existing.recipientUserId && existing.recipientUserId !== userId) {
+    throw ApiError.forbidden("Cannot mark another recipient's notification as unread");
+  }
+
+  if (!existing.readAt) return existing;
+
+  const [updated] = await db
+    .update(notifications)
+    .set({ readAt: null })
+    .where(eq(notifications.id, notificationId))
+    .returning();
+
+  emitUnreadToUser(userId, notificationId);
+  const count = await unreadCountForUser(orgId, userId);
+  emitUnreadCountToUser(userId, count);
+
+  return updated!;
+}
+
+export async function archiveNotification(notificationId: string, orgId: string, userId: string) {
+  const db = getDatabase();
+  const [existing] = await db
+    .select()
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.id, notificationId),
+        eq(notifications.organisationId, orgId),
+      ),
+    )
+    .limit(1);
+  if (!existing) throw ApiError.notFound("NOT_FOUND", "Notification not found");
+  if (existing.recipientUserId && existing.recipientUserId !== userId) {
+    throw ApiError.forbidden("Cannot archive another recipient's notification");
+  }
+
+  if (existing.archivedAt) return existing;
+
+  const [updated] = await db
+    .update(notifications)
+    .set({ archivedAt: new Date() })
+    .where(eq(notifications.id, notificationId))
+    .returning();
+
+  emitArchivedToUser(userId, notificationId);
   const count = await unreadCountForUser(orgId, userId);
   emitUnreadCountToUser(userId, count);
 

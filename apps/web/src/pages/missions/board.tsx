@@ -20,11 +20,12 @@ import type {
   MissionPriority,
   BoardSwimlane,
 } from "@orchestrix/shared";
-import { useMissions } from "./use-missions.js";
-import { mockAgents } from "./mock-data.js";
+import { useMissions, useUpdateMissionStatus } from "./use-missions.js";
+import { useMissionAgents } from "./use-mission-filters.js";
 import { BoardSwimlaneView } from "./components/board-swimlane.js";
 import { BoardToolbar } from "./components/board-toolbar.js";
 import { MissionCardOverlay } from "./components/mission-card.js";
+import { CreateMissionDialog } from "./components/create-mission-dialog.js";
 
 const DEFAULT_VISIBLE: MissionStatus[] = [
   "backlog",
@@ -36,6 +37,7 @@ const DEFAULT_VISIBLE: MissionStatus[] = [
 ];
 
 export function MissionBoardPage() {
+  const agents = useMissionAgents();
   const [search, setSearch] = useState("");
   const [swimlane, setSwimlane] = useState<BoardSwimlane>("none");
   const [visibleStatuses, setVisibleStatuses] = useState<MissionStatus[]>(DEFAULT_VISIBLE);
@@ -43,6 +45,7 @@ export function MissionBoardPage() {
   const [filterAssignee, setFilterAssignee] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
 
+  const updateStatus = useUpdateMissionStatus();
   const { missions, loading, total, refresh } = useMissions({
     filters: {
       search: search || undefined,
@@ -121,23 +124,14 @@ export function MissionBoardPage() {
         if (overMission) targetStatus = overMission.status;
       }
 
-      if (targetStatus !== mission.status || mission.status !== targetStatus) {
+      if (targetStatus !== mission.status) {
         setLocalMissions((prev) =>
           prev.map((m) => (m.id === active.id ? { ...m, status: targetStatus } : m)),
         );
-
-        fetch(`/api/v1/organisations/default/missions/${mission.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: targetStatus }),
-        }).catch(() => {
-          setLocalMissions((prev) =>
-            prev.map((m) => (m.id === active.id ? { ...m, status: mission.status } : m)),
-          );
-        });
+        updateStatus.mutate({ id: mission.id, status: targetStatus });
       }
     },
-    [localMissions],
+    [localMissions, updateStatus],
   );
 
   return (
@@ -153,15 +147,18 @@ export function MissionBoardPage() {
         <h1 className="text-base font-semibold tracking-tight text-[var(--color-text-primary)]">
           Board Missions
         </h1>
-        <button
-          onClick={refresh}
-          className="ml-auto p-1.5 rounded-md hover:bg-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)] transition-colors"
-          title="Rafraichir"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <CreateMissionDialog onCreated={() => { setLocalMissions([]); refresh(); }} />
+          <button
+            onClick={refresh}
+            className="p-1.5 rounded-md hover:bg-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)] transition-colors"
+            title="Rafraichir"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <motion.div
@@ -181,7 +178,7 @@ export function MissionBoardPage() {
           onFilterPriorityChange={setFilterPriority}
           filterAssignee={filterAssignee}
           onFilterAssigneeChange={setFilterAssignee}
-          agents={mockAgents}
+          agents={agents}
           total={total}
         />
 

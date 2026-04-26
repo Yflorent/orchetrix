@@ -8,12 +8,15 @@ import { ActivitySparkline } from "./components/activity-sparkline.js";
 import { HierarchySection } from "./components/hierarchy-section.js";
 import { MissionHistory } from "./components/mission-history.js";
 import { AgentConfigTab } from "./components/agent-config-tab.js";
+import { SkillAssignment } from "./components/skill-assignment.js";
+import { KnowledgeAssignment } from "./components/knowledge-assignment.js";
 import { useAgent } from "./use-agent.js";
 
-type TabKey = "profile" | "configuration";
+type TabKey = "profile" | "configuration" | "resources";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "profile", label: "Profil" },
+  { key: "resources", label: "Ressources" },
   { key: "configuration", label: "Configuration" },
 ];
 
@@ -69,7 +72,7 @@ export function AgentDetailPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)]">
+    <div className="min-h-screen bg-[var(--color-bg-primary)]">
       <header className="h-14 border-b border-[var(--color-border)] bg-[var(--color-bg-primary)] sticky top-0 z-10 flex items-center px-6 gap-3">
         <Link
           to="/"
@@ -133,6 +136,13 @@ export function AgentDetailPage() {
 
               <MissionHistory missions={agent.recentMissions} />
             </>
+          )}
+
+          {activeTab === "resources" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <SkillAssignment agentId={agent.id} orgId={agent.organisationId} />
+              <KnowledgeAssignment agentId={agent.id} orgId={agent.organisationId} />
+            </div>
           )}
 
           {activeTab === "configuration" && (

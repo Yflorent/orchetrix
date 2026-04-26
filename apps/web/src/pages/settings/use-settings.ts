@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useCurrentOrgId } from "../../lib/org-context.js";
+import { apiFetch, ApiError } from "../../lib/api.js";
+
+export type CredentialType = "api_key" | "oauth";
 
 export interface ApiKeyEntry {
   id: string;
@@ -7,6 +10,7 @@ export interface ApiKeyEntry {
   label: string;
   baseUrl: string | null;
   maskedKey: string;
+  credentialType: CredentialType;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,19 +32,19 @@ interface UseSettingsResult {
     apiKey: string;
     label?: string;
     baseUrl?: string;
+    credentialType?: CredentialType;
   }) => Promise<boolean>;
   deleteKey: (provider: string) => Promise<boolean>;
   testConnection: (data: {
     provider: string;
     apiKey: string;
     baseUrl?: string;
+    credentialType?: CredentialType;
   }) => Promise<TestResult>;
   clearTestResult: () => void;
   clearError: () => void;
   refresh: () => void;
 }
-
-const MOCK_KEYS: ApiKeyEntry[] = [];
 
 export function useSettings(): UseSettingsResult {
   const orgId = useCurrentOrgId();
@@ -50,22 +54,19 @@ export function useSettings(): UseSettingsResult {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const mockRef = useRef<ApiKeyEntry[]>(MOCK_KEYS);
 
   const fetchKeys = useCallback(() => {
     setLoading(true);
 
-    fetch(`/api/v1/organisations/${orgId}/settings/api-keys`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        return res.json() as Promise<{ items: ApiKeyEntry[] }>;
-      })
+    apiFetch<{ items: ApiKeyEntry[] }>(
+      `/api/v1/organisations/${orgId}/settings/api-keys`,
+    )
       .then((data) => {
         setKeys(data.items);
         setLoading(false);
       })
       .catch(() => {
-        setKeys(mockRef.current);
+        setKeys([]);
         setLoading(false);
       });
   }, [orgId]);
@@ -80,61 +81,67 @@ export function useSettings(): UseSettingsResult {
       apiKey: string;
       label?: string;
       baseUrl?: string;
+      credentialType?: CredentialType;
     }): Promise<boolean> => {
       setSaving(true);
       setError(null);
+      // OAuth tokens for Anthropic live under a distinct vault slot so both a
+      // classic API key and an OAuth token can coexist for the same org.
+      const storageSlug =
+        data.provider === "anthropic" && data.credentialType === "oauth"
+          ? "anthropic-oauth"
+          : data.provider;
+      const body = {
+        ...data,
+        provider: storageSlug,
+      };
       try {
-        const res = await fetch(
-          `/api/v1/organisations/${orgId}/settings/api-keys/${data.provider}`,
+        await apiFetch(
+          `/api/v1/organisations/${orgId}/settings/api-keys/${storageSlug}`,
           {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
+            body: JSON.stringify(body),
           },
         );
-        if (!res.ok) {
-          if (res.status === 403) {
-            setError("Droits administrateur requis pour gérer les clés API.");
-          } else if (res.status === 401) {
-            setError("Session expirée. Veuillez vous reconnecter.");
-          } else {
-            const body = await res.json().catch(() => null);
-            setError(body?.message ?? `Erreur serveur (${res.status}). Veuillez réessayer.`);
-          }
-          return false;
-        }
         fetchKeys();
         return true;
-      } catch {
-        setError("Impossible de contacter le serveur. Vérifiez votre connexion.");
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.status === 403) {
+            setError("Droits administrateur requis pour gérer les clés API.");
+          } else if (err.status === 401) {
+            setError("Session expirée. Veuillez vous reconnecter.");
+          } else {
+            setError(err.message || `Erreur serveur (${err.status}). Veuillez réessayer.`);
+          }
+        } else {
+          setError("Impossible de contacter le serveur. Vérifiez votre connexion.");
+        }
         return false;
       } finally {
         setSaving(false);
       }
     },
-    [fetchKeys],
+    [orgId, fetchKeys],
   );
 
   const deleteKey = useCallback(
     async (provider: string): Promise<boolean> => {
       setError(null);
       try {
-        const res = await fetch(
+        await apiFetch(
           `/api/v1/organisations/${orgId}/settings/api-keys/${provider}`,
           { method: "DELETE" },
         );
-        if (!res.ok && res.status !== 204) {
-          setError(`Impossible de supprimer la clé (${res.status}).`);
-          return false;
-        }
         fetchKeys();
         return true;
-      } catch {
-        setError("Impossible de contacter le serveur. Vérifiez votre connexion.");
+      } catch (err) {
+        const status = err instanceof ApiError ? err.status : "?";
+        setError(`Impossible de supprimer la clé (${status}).`);
         return false;
       }
     },
-    [fetchKeys],
+    [orgId, fetchKeys],
   );
 
   const testConnection = useCallback(
@@ -142,20 +149,22 @@ export function useSettings(): UseSettingsResult {
       provider: string;
       apiKey: string;
       baseUrl?: string;
+      credentialType?: CredentialType;
     }): Promise<TestResult> => {
       setTesting(true);
       setTestResult(null);
+      const storageSlug =
+        data.provider === "anthropic" && data.credentialType === "oauth"
+          ? "anthropic-oauth"
+          : data.provider;
       try {
-        const res = await fetch(
+        const result = await apiFetch<TestResult>(
           `/api/v1/organisations/${orgId}/settings/api-keys/test`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
+            body: JSON.stringify({ ...data, provider: storageSlug }),
           },
         );
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        const result = (await res.json()) as TestResult;
         setTestResult(result);
         return result;
       } catch {
@@ -169,7 +178,7 @@ export function useSettings(): UseSettingsResult {
         setTesting(false);
       }
     },
-    [],
+    [orgId],
   );
 
   return {

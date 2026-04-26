@@ -11,15 +11,13 @@ import {
 } from "recharts";
 import { useWidgetData } from "../use-analytics-data.js";
 import type { AnalyticsFilters } from "../types.js";
+import { PRIORITY_COLORS as BASE_PRIORITY_COLORS } from "@orchestrix/shared";
 import { WidgetShell } from "./widget-shell.js";
 
 type Period = "day" | "week" | "month";
 
 const PRIORITY_COLORS: Record<string, string> = {
-  critical: "#ef4444",
-  high: "#f59e0b",
-  medium: "#6366f1",
-  low: "#22c55e",
+  ...BASE_PRIORITY_COLORS,
   unknown: "#6b7280",
 };
 

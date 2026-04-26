@@ -34,10 +34,50 @@ import {
   emitCommentUpdate,
   emitCommentDelete,
   emitCommentReaction,
+  emitMissionUpdate,
 } from "../../realtime/socket-server.js";
 import { indexEntityForSearch } from "../../services/search-indexing.js";
+import { triggerPulse } from "../../services/pulse.js";
+import { createLogger } from "../../utils/logger.js";
+
+const autoTriggerLog = createLogger("missions:auto-trigger");
 
 const LOCK_TIMEOUT_MINUTES = 30;
+
+/**
+ * Fire-and-forget pulse trigger when a mission is assigned to an agent whose
+ * pulseConfig.autoTriggerOnAssign is true. Silent on failure — the mission
+ * create/update is the source of truth, the pulse is best-effort.
+ */
+async function maybeAutoTriggerPulse(params: {
+  agentId: string | null;
+  organisationId: string;
+  missionId: string;
+}): Promise<void> {
+  if (!params.agentId) return;
+  const db = getDatabase();
+  const [agent] = await db
+    .select({ pulseConfig: agents.pulseConfig })
+    .from(agents)
+    .where(eq(agents.id, params.agentId))
+    .limit(1);
+  if (!agent) return;
+  const cfg = agent.pulseConfig as { autoTriggerOnAssign?: boolean } | null;
+  if (!cfg?.autoTriggerOnAssign) return;
+
+  triggerPulse({
+    agentId: params.agentId,
+    organisationId: params.organisationId,
+    trigger: "event",
+    missionId: params.missionId,
+    metadata: { source: "mission.assigned" },
+  }).catch((err) => {
+    autoTriggerLog.warn(
+      { err, agentId: params.agentId, missionId: params.missionId },
+      "auto-trigger pulse failed",
+    );
+  });
+}
 
 const router = Router();
 router.param("orgId", resolveDefaultOrgId);
@@ -200,6 +240,19 @@ router.post(
       sourceCreatedAt: mission.createdAt ? new Date(mission.createdAt) : null,
     }).catch(() => {});
 
+    void maybeAutoTriggerPulse({
+      agentId: mission.assigneeAgentId,
+      organisationId: orgId,
+      missionId: mission.id,
+    });
+
+    emitMissionUpdate(orgId, {
+      missionId: mission.id,
+      organisationId: orgId,
+      status: mission.status ?? undefined,
+      assigneeAgentId: mission.assigneeAgentId,
+    });
+
     res.status(201).json(mission);
   },
 );
@@ -260,7 +313,7 @@ router.get(
     const total = countResult[0]?.total ?? 0;
 
     res.json({
-      data: items.map((m) => ({ ...m, isLocked: !!m.lockedBy })),
+      data: items.map((m) => ({ ...m, isLocked: !!m.lockedBy, labels: [] })),
       pagination: {
         page,
         limit,
@@ -423,7 +476,68 @@ router.patch(
       }).catch(() => {});
     }
 
+    // Auto-trigger when assignee just changed to a new agent.
+    if (
+      updated &&
+      assigneeAgentId !== undefined &&
+      assigneeAgentId &&
+      assigneeAgentId !== existing.assigneeAgentId
+    ) {
+      void maybeAutoTriggerPulse({
+        agentId: assigneeAgentId,
+        organisationId: updated.organisationId,
+        missionId: updated.id,
+      });
+    }
+
+    if (updated) {
+      emitMissionUpdate(updated.organisationId, {
+        missionId: updated.id,
+        organisationId: updated.organisationId,
+        status: updated.status ?? undefined,
+        assigneeAgentId: updated.assigneeAgentId,
+      });
+    }
+
     res.json(updated);
+  },
+);
+
+// POST /missions/:id/run — Manually trigger a pulse on the mission's assignee
+router.post(
+  "/missions/:id/run",
+  validate({ params: missionIdParams }),
+  requirePermission("missions", "write"),
+  auditWrite("mission", "run"),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const id = req.params.id as string;
+
+    const [mission] = await db
+      .select()
+      .from(missions)
+      .where(eq(missions.id, id))
+      .limit(1);
+
+    if (!mission) {
+      throw ApiError.notFound("MISSION_NOT_FOUND", "Mission not found");
+    }
+    if (!mission.assigneeAgentId) {
+      throw ApiError.badRequest(
+        "VALIDATION_ERROR",
+        "Mission has no assignee — assign an agent before running",
+      );
+    }
+
+    const pulse = await triggerPulse({
+      agentId: mission.assigneeAgentId,
+      organisationId: mission.organisationId,
+      trigger: "manual",
+      missionId: mission.id,
+      metadata: { source: "mission.run" },
+    });
+
+    res.status(202).json({ pulse });
   },
 );
 
@@ -1061,6 +1175,88 @@ router.delete(
     });
 
     res.json({ reactions: summary });
+  },
+);
+
+// ── Labels ─────────────────────────────────────────────────────────────────
+// Org-scoped label registry used by the missions list filter and by the
+// mission detail page. Labels are plain name+color tags, deduped per org.
+
+const labelIdParams = z.object({
+  orgId: z.string().uuid(),
+  labelId: z.string().uuid(),
+});
+
+const createLabelSchema = z.object({
+  name: z.string().min(1).max(100),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a 6-digit hex like #868e96")
+    .default("#868e96"),
+});
+
+router.get(
+  "/organisations/:orgId/labels",
+  validate({ params: orgScopedParams }),
+  tenantContext,
+  requirePermission("missions", "read"),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const rows = await db
+      .select({ id: labels.id, name: labels.name, color: labels.color })
+      .from(labels)
+      .where(eq(labels.organisationId, req.organisationId!))
+      .orderBy(asc(labels.name));
+    res.json({ data: rows });
+  },
+);
+
+router.post(
+  "/organisations/:orgId/labels",
+  validate({ params: orgScopedParams, body: createLabelSchema }),
+  tenantContext,
+  requirePermission("missions", "write"),
+  auditWrite("label"),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const body = req.body as z.infer<typeof createLabelSchema>;
+    try {
+      const [row] = await db
+        .insert(labels)
+        .values({
+          organisationId: req.organisationId!,
+          name: body.name,
+          color: body.color,
+        })
+        .returning();
+      res.status(201).json({ id: row!.id, name: row!.name, color: row!.color });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("uq_labels_org_name")) {
+        throw ApiError.conflict("LABEL_DUPLICATE", `A label named "${body.name}" already exists`);
+      }
+      throw err;
+    }
+  },
+);
+
+router.delete(
+  "/organisations/:orgId/labels/:labelId",
+  validate({ params: labelIdParams }),
+  tenantContext,
+  requirePermission("missions", "write"),
+  auditWrite("label"),
+  async (req: Request, res: Response) => {
+    const db = getDatabase();
+    const { labelId } = req.params as z.infer<typeof labelIdParams>;
+    const result = await db
+      .delete(labels)
+      .where(and(eq(labels.id, labelId), eq(labels.organisationId, req.organisationId!)))
+      .returning();
+    if (result.length === 0) {
+      throw ApiError.notFound("LABEL_NOT_FOUND", "Label not found");
+    }
+    res.status(204).end();
   },
 );
 

@@ -83,9 +83,8 @@ export function useGovernance(pollIntervalMs = 60_000): UseGovernanceResult {
           : a,
       ),
     }));
-    fetch(`/api/v1/organisations/${orgId}/approval-requests/${id}/decide`, {
+    apiFetch(`/api/v1/organisations/${orgId}/approval-requests/${id}/decide`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ approve, reason }),
     }).catch(swallow);
   }, [optimisticUpdate, orgId]);
@@ -102,9 +101,8 @@ export function useGovernance(pollIntervalMs = 60_000): UseGovernanceResult {
         };
       }),
     }));
-    fetch(`/api/v1/organisations/${orgId}/rbac/roles/${roleId}/permissions`, {
+    apiFetch(`/api/v1/organisations/${orgId}/rbac/roles/${roleId}/permissions`, {
       method: "PATCH",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ permission, toggle: true }),
     }).catch(swallow);
   }, [optimisticUpdate, orgId]);
@@ -127,15 +125,14 @@ export function useGovernance(pollIntervalMs = 60_000): UseGovernanceResult {
 
   const revealSecret = useCallback(async (id: string): Promise<string> => {
     try {
-      const res = await fetch(`/api/v1/organisations/${orgId}/secrets/${id}/reveal`, { method: "POST" });
-      if (res.ok) {
-        const body = await res.json();
-        return body.value ?? "";
-      }
+      const body = await apiFetch<{ value?: string }>(
+        `/api/v1/organisations/${orgId}/secrets/${id}/reveal`,
+        { method: "POST" },
+      );
+      return body.value ?? "";
     } catch {
-      // ignore
+      return "";
     }
-    return "";
   }, [orgId]);
 
   const rotateSecret = useCallback((id: string) => {
@@ -146,7 +143,7 @@ export function useGovernance(pollIntervalMs = 60_000): UseGovernanceResult {
         sec.id === id ? { ...sec, lastRotatedAt: nowIso, accessCount30d: 0 } : sec,
       ),
     }));
-    fetch(`/api/v1/organisations/${orgId}/secrets/${id}/rotate`, { method: "POST" }).catch(swallow);
+    apiFetch(`/api/v1/organisations/${orgId}/secrets/${id}/rotate`, { method: "POST" }).catch(swallow);
   }, [optimisticUpdate, orgId]);
 
   const deleteSecret = useCallback((id: string) => {
@@ -154,7 +151,7 @@ export function useGovernance(pollIntervalMs = 60_000): UseGovernanceResult {
       ...prev,
       secrets: prev.secrets.filter((sec) => sec.id !== id),
     }));
-    fetch(`/api/v1/organisations/${orgId}/secrets/${id}`, { method: "DELETE" }).catch(swallow);
+    apiFetch(`/api/v1/organisations/${orgId}/secrets/${id}`, { method: "DELETE" }).catch(swallow);
   }, [optimisticUpdate, orgId]);
 
   return {

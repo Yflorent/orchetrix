@@ -86,6 +86,8 @@ const envSchema = z.object({
   EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1536),
   OPENAI_API_KEY: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
   KNOWLEDGE_CHUNK_SIZE: z.coerce.number().int().positive().default(800),
   KNOWLEDGE_CHUNK_OVERLAP: z.coerce.number().int().min(0).default(200),
 
@@ -99,7 +101,13 @@ const envSchema = z.object({
   CONTEXT_INJECTION_SIMILARITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.25),
   CONTEXT_INJECTION_CACHE_TTL_SEC: z.coerce.number().int().min(0).default(300),
 
-  OTEL_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Default on outside tests so /metrics responds in dev (K8s probes wire to it
+   // in the Helm chart) and so the Prometheus exporter is live without extra
+   // setup. Tests explicitly set NODE_ENV=test to avoid opening port 9464.
+  OTEL_ENABLED: z
+    .enum(["true", "false"])
+    .default(process.env.NODE_ENV === "test" ? "false" : "true")
+    .transform((v) => v === "true"),
   OTEL_SERVICE_NAME: z.string().default("orchestrix-api"),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   OTEL_METRICS_PORT: z.coerce.number().int().positive().default(9464),
@@ -126,6 +134,19 @@ const envSchema = z.object({
         );
       }
     }
+  }
+
+  // Defense-in-depth: the default for ALLOW_DEV_AUTH already flips to false when
+  // NODE_ENV=production, but an operator can still force it back to true via a
+  // prod .env. Hard-reject so the API refuses to boot instead of quietly
+  // accepting a public auth bypass.
+  if (isProd && data.ALLOW_DEV_AUTH === true) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["ALLOW_DEV_AUTH"],
+      message:
+        "ALLOW_DEV_AUTH=true is forbidden when NODE_ENV=production. The dev auth bypass grants anonymous admin access and must never be enabled in prod.",
+    });
   }
 });
 

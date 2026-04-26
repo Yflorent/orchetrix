@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  generateMockDocuments,
-  type KnowledgeDocumentItem,
-  type KnowledgeFilters,
-  type KnowledgeSortField,
-} from "./mock-data.js";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "../../lib/api.js";
+import { useCurrentOrgId } from "../../lib/org-context.js";
+import type {
+  KnowledgeDocumentItem,
+  KnowledgeFilters,
+  KnowledgeSortField,
+  KnowledgeTag,
+} from "./types.js";
 
 interface UseKnowledgeParams {
   filters: KnowledgeFilters;
@@ -25,45 +28,25 @@ interface UseKnowledgeResult {
 const PAGE_SIZE = 20;
 
 export function useKnowledge({ filters, sorts }: UseKnowledgeParams): UseKnowledgeResult {
-  const [allDocuments, setAllDocuments] = useState<KnowledgeDocumentItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const orgId = useCurrentOrgId();
   const [page, setPage] = useState(0);
-  const mockRef = useRef<KnowledgeDocumentItem[]>([]);
 
-  const fetchDocuments = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const queryKey = ["knowledge", orgId, filters];
 
-    const params = new URLSearchParams();
-    if (filters.search) params.set("q", filters.search);
-    if (filters.status?.length) params.set("status", filters.status.join(","));
-    if (filters.sourceType?.length) params.set("sourceType", filters.sourceType.join(","));
-    if (filters.tags?.length) params.set("tags", filters.tags.join(","));
-    if (filters.language) params.set("language", filters.language);
-
-    fetch(`/api/v1/organisations/default/knowledge?${params}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<{ data: KnowledgeDocumentItem[] }>;
-      })
-      .then((data) => {
-        setAllDocuments(data.data);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!mockRef.current.length) {
-          mockRef.current = generateMockDocuments(30);
-        }
-        setAllDocuments(mockRef.current);
-        setLoading(false);
-      });
-  }, [filters]);
-
-  useEffect(() => {
-    fetchDocuments();
-    setPage(0);
-  }, [fetchDocuments]);
+  const { data: allDocuments = [], isLoading: loading, error, refetch } = useQuery({
+    queryKey,
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filters.search) params.set("q", filters.search);
+      if (filters.status?.length) params.set("status", filters.status.join(","));
+      if (filters.sourceType?.length) params.set("sourceType", filters.sourceType.join(","));
+      if (filters.tags?.length) params.set("tags", filters.tags.join(","));
+      if (filters.language) params.set("language", filters.language);
+      return apiFetch<{ data: KnowledgeDocumentItem[] }>(
+        `/api/v1/organisations/${orgId}/knowledge?${params}`,
+      ).then((res) => res.data).catch(() => []);
+    },
+  });
 
   const allFiltered = useMemo(() => {
     let result = [...allDocuments];
@@ -108,57 +91,39 @@ export function useKnowledge({ filters, sorts }: UseKnowledgeParams): UseKnowled
     documents,
     allFiltered,
     loading,
-    error,
+    error: error ? (error instanceof Error ? error.message : "Erreur inconnue") : null,
     total: allFiltered.length,
     hasMore,
     loadMore: () => setPage((p) => p + 1),
-    refresh: fetchDocuments,
+    refresh: () => { setPage(0); refetch(); },
   };
 }
 
 export function useKnowledgeDetail(id: string | undefined) {
-  const [document, setDocument] = useState<KnowledgeDocumentItem | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const mockRef = useRef<KnowledgeDocumentItem[]>([]);
+  const { data: document = null, isLoading: loading, error } = useQuery({
+    queryKey: ["knowledge-detail", id],
+    queryFn: () => apiFetch<KnowledgeDocumentItem>(`/api/v1/knowledge/${id}`),
+    enabled: !!id,
+  });
 
-  useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      setError("Identifiant document manquant");
-      return;
-    }
+  return {
+    document,
+    loading,
+    error: error ? (error instanceof Error ? error.message : "Erreur inconnue") : null,
+  };
+}
 
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    fetch(`/api/v1/knowledge/${id}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<KnowledgeDocumentItem>;
-      })
-      .then((data) => {
-        if (!cancelled) {
-          setDocument(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          if (!mockRef.current.length) {
-            mockRef.current = generateMockDocuments(30);
-          }
-          const found = mockRef.current.find((d) => d.id === id) ?? mockRef.current[0] ?? null;
-          setDocument(found);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  return { document, loading, error };
+export function useKnowledgeTags() {
+  const orgId = useCurrentOrgId();
+  const { data: tags = [] } = useQuery({
+    queryKey: ["knowledge-tags", orgId],
+    queryFn: () =>
+      apiFetch<{ data: KnowledgeTag[] } | KnowledgeTag[]>(
+        `/api/v1/organisations/${orgId}/knowledge/tags`,
+      )
+        .then((res) => (Array.isArray(res) ? res : res.data ?? []))
+        .catch(() => []),
+    staleTime: 60_000,
+  });
+  return tags;
 }

@@ -1,67 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import jwt from "jsonwebtoken";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "@orchestrix/db/schema";
+import type { PGlite } from "@electric-sql/pglite";
+import { createTestDb } from "../test-utils/pglite.js";
 
 process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars";
 process.env.JWT_EXPIRES_IN = "15m";
 process.env.JWT_REFRESH_EXPIRES_IN = "7d";
 
 let pglite: PGlite;
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let db: any;
 
 beforeAll(async () => {
-  pglite = new PGlite();
-  db = drizzle({ client: pglite, schema });
-
-  await pglite.exec(`
-    CREATE TABLE IF NOT EXISTS "users" (
-      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      "email" varchar(255) NOT NULL UNIQUE,
-      "password_hash" text,
-      "name" varchar(255) NOT NULL,
-      "avatar_url" text,
-      "sso_provider" varchar(50),
-      "sso_external_id" varchar(255),
-      "email_verified" boolean DEFAULT false NOT NULL,
-      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-      "updated_at" timestamp with time zone DEFAULT now() NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS "organisations" (
-      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      "name" varchar(255) NOT NULL,
-      "slug" varchar(100) NOT NULL UNIQUE,
-      "template_type" varchar(50) DEFAULT 'startup' NOT NULL,
-      "settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
-      "logo_url" text,
-      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-      "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-      "archived_at" timestamp with time zone
-    );
-
-    CREATE TABLE IF NOT EXISTS "organisation_members" (
-      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      "organisation_id" uuid NOT NULL REFERENCES "organisations"("id") ON DELETE CASCADE,
-      "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
-      "role" varchar(50) DEFAULT 'member' NOT NULL,
-      "permissions" jsonb DEFAULT '{}'::jsonb NOT NULL,
-      "joined_at" timestamp with time zone DEFAULT now() NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS "sessions" (
-      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
-      "token_hash" text NOT NULL UNIQUE,
-      "ip_address" text,
-      "user_agent" text,
-      "expires_at" timestamp with time zone NOT NULL,
-      "created_at" timestamp with time zone DEFAULT now() NOT NULL
-    );
-  `);
+  const testDb = await createTestDb();
+  pglite = testDb.pg;
+  db = testDb.db;
 
   vi.mock("@orchestrix/db", async (importOriginal) => {
     const original = await importOriginal<typeof import("@orchestrix/db")>();
@@ -77,6 +30,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  // Order matters: drop children before parents to avoid FK violations.
   await pglite.exec(`
     DELETE FROM "sessions";
     DELETE FROM "organisation_members";

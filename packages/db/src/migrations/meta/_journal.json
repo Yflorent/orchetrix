@@ -127,6 +127,13 @@
       "when": 1777401600000,
       "tag": "0017_marketplace_capabilities",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1777488000000,
+      "tag": "0030_notifications_archive",
+      "breakpoints": true
     }
   ]
 }

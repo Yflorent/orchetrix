@@ -8,7 +8,7 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import LinkExtension from "@tiptap/extension-link";
 import { Badge, Button, Avatar, AvatarFallback, Card, CardContent } from "@orchestrix/ui";
-import { MISSION_STATUS_LABELS, MISSION_PRIORITY_LABELS, type MissionStatus, type MissionPriority } from "@orchestrix/shared";
+import { MISSION_STATUS_LABELS, MISSION_PRIORITY_LABELS, formatDate, type MissionStatus, type MissionPriority } from "@orchestrix/shared";
 import { useMission, type MissionAttachment, type MissionDetail } from "./use-mission.js";
 import { CommentsSection } from "./components/comments-section.js";
 import { useCollab } from "./use-collab.js";
@@ -16,6 +16,8 @@ import { PresenceBar } from "./components/presence-bar.js";
 import { CollabEditor } from "./components/collab-editor.js";
 import { CollabChatPanel } from "./components/collab-chat-panel.js";
 import { CollabHistoryPanel } from "./components/collab-history-panel.js";
+import { apiFetch, ApiError } from "../../lib/api.js";
+import { useToast } from "../../components/toast-provider.js";
 
 function parseJwtPayload(token: string): { sub: string; name?: string } | null {
   try {
@@ -43,10 +45,6 @@ const PRIORITIES: MissionPriority[] = ["critical", "high", "medium", "low"];
 
 function initials(name: string): string {
   return name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2);
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function formatRelative(iso: string): string {
@@ -155,6 +153,58 @@ function EditableTitle({ value, onChange }: { value: string; onChange: (v: strin
         if (e.key === "Escape") { setDraft(value); setEditing(false); }
       }}
     />
+  );
+}
+
+// --- Run button ---
+function RunButton({
+  missionId,
+  assigneeAgentId,
+}: {
+  missionId: string;
+  assigneeAgentId: string | null;
+}) {
+  const [running, setRunning] = useState(false);
+  const { toast } = useToast();
+
+  const handleClick = useCallback(async () => {
+    if (running) return;
+    if (!assigneeAgentId) {
+      toast({
+        variant: "warning",
+        title: "Aucun agent assigné",
+        description: "Assigne un agent à cette mission avant de la lancer.",
+      });
+      return;
+    }
+    setRunning(true);
+    try {
+      await apiFetch(`/api/v1/missions/${missionId}/run`, { method: "POST" });
+      toast({
+        variant: "success",
+        title: "Pulse déclenché",
+        description: "L'agent a commencé à traiter la mission.",
+      });
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : "Impossible de lancer la mission.";
+      toast({ variant: "error", title: "Échec du lancement", description: msg });
+    } finally {
+      setRunning(false);
+    }
+  }, [missionId, assigneeAgentId, running, toast]);
+
+  return (
+    <Button
+      type="button"
+      variant="primary"
+      size="sm"
+      onClick={handleClick}
+      disabled={running}
+      title={assigneeAgentId ? "Déclencher un pulse sur l'agent assigné" : "Aucun agent assigné"}
+    >
+      {running ? "Lancement..." : "▶ Lancer"}
+    </Button>
   );
 }
 
@@ -632,7 +682,7 @@ export function MissionDetailPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)]">
+    <div className="min-h-screen bg-[var(--color-bg-primary)]">
       <header className="h-14 border-b border-[var(--color-border)] bg-[var(--color-bg-primary)] sticky top-0 z-20 flex items-center px-6 gap-3">
         <Link
           to="/missions/list"
@@ -675,6 +725,10 @@ export function MissionDetailPage() {
                   <span className="text-sm font-mono text-[var(--color-text-tertiary)]">{mission.identifier}</span>
                   <StatusDropdown value={mission.status} onChange={handleStatusChange} />
                   <PriorityDropdown value={mission.priority} onChange={handlePriorityChange} />
+                  <RunButton
+                    missionId={mission.id}
+                    assigneeAgentId={mission.assigneeAgent?.id ?? null}
+                  />
                 </div>
                 <EditableTitle value={mission.title} onChange={handleTitleChange} />
                 {mission.labels.length > 0 && (

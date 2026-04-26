@@ -105,7 +105,18 @@ describe("AdapterFactory", () => {
   });
 
   it("returns all supported types", () => {
-    expect(AdapterFactory.supportedTypes()).toEqual(["claude", "codex", "gemini", "http"]);
+    // Order follows ADAPTER_CONSTRUCTORS declaration order. Update here if
+    // a new adapter is added so the guardrail stays meaningful.
+    expect(AdapterFactory.supportedTypes()).toEqual([
+      "claude",
+      "claude-cli",
+      "codex",
+      "codex-cli",
+      "gemini",
+      "gemini-cli",
+      "http",
+      "mock",
+    ]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { fadeIn } from "@orchestrix/ui";
-import { type KnowledgeTag } from "../mock-data.js";
+import { type KnowledgeTag } from "../types.js";
 
 interface TagFilterProps {
   tags: KnowledgeTag[];

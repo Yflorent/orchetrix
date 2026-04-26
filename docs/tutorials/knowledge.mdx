@@ -1,0 +1,70 @@
+# Tutoriel : Base de Connaissances
+
+La base de connaissances d'Orchestrix permet aux agents de partager et reutiliser des informations structurees.
+
+## Concepts
+
+| Concept             | Description                                              |
+| ------------------- | -------------------------------------------------------- |
+| **Document**        | Unite de connaissance (texte, code, fichier)              |
+| **Chunk**           | Fragment indexe pour la recherche semantique             |
+| **Embedding**       | Vecteur numerique representant le contenu                |
+| **Contexte partage**| Injection automatique de connaissances pertinentes       |
+
+## Ajouter un Document
+
+```bash
+POST /api/v1/knowledge
+Authorization: Bearer $TOKEN
+Content-Type: application/json
+
+{
+  "title": "Guide d'architecture API",
+  "content": "Les endpoints suivent le pattern REST...",
+  "tags": ["architecture", "api", "conventions"],
+  "organisationId": "uuid"
+}
+```
+
+Le document est automatiquement decoupe en chunks et vectorise pour la recherche semantique.
+
+## Recherche Semantique
+
+```bash
+GET /api/v1/knowledge?q=comment+structurer+les+endpoints&limit=5
+```
+
+La recherche utilise les embeddings (pgvector) pour trouver les documents les plus pertinents, meme si les termes exacts ne correspondent pas.
+
+## Partage de Contexte Inter-agents
+
+Quand un agent demarre une mission, Orchestrix peut automatiquement injecter les connaissances pertinentes :
+
+```bash
+# Configuration
+CONTEXT_INJECTION_ENABLED=true
+CONTEXT_INJECTION_MAX_TOKENS=4000
+CONTEXT_INJECTION_MAX_CHUNKS=10
+CONTEXT_INJECTION_SIMILARITY_THRESHOLD=0.25
+```
+
+## Configuration des Embeddings
+
+```bash
+# Provider (mock pour dev, openai pour production)
+EMBEDDING_PROVIDER=openai
+EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_DIMENSIONS=1536
+OPENAI_API_KEY=sk-...
+
+# Parametres de chunking
+KNOWLEDGE_CHUNK_SIZE=800
+KNOWLEDGE_CHUNK_OVERLAP=200
+```
+
+## Bonnes Pratiques
+
+1. **Documentez les conventions** du projet pour que les agents les suivent
+2. **Taguez les documents** pour faciliter le filtrage
+3. **Mettez a jour** les connaissances obsoletes regulierement
+4. **Ajustez le seuil de similarite** selon la precision souhaitee

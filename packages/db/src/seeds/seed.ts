@@ -546,11 +546,28 @@ async function seedPermissionCatalog(db: ReturnType<typeof createDatabase>) {
   console.log(`Permission catalog: ${PERMISSION_CATALOG.length} total (${missing.length} inserted)`);
 }
 
+async function seedDevUser(db: ReturnType<typeof createDatabase>) {
+  const DEV_USER_ID = '00000000-0000-4000-8000-000000000001';
+  const existing = await db.select({ id: users.id }).from(users).where(inArray(users.id, [DEV_USER_ID]));
+  if (existing.length === 0) {
+    await db.insert(users).values({
+      id: DEV_USER_ID,
+      email: 'dev@orchestrix.local',
+      name: 'Dev Admin',
+      emailVerified: true,
+    });
+    console.log(`Dev user created: ${DEV_USER_ID}`);
+  } else {
+    console.log(`Dev user already exists: ${DEV_USER_ID}`);
+  }
+}
+
 async function seed() {
   console.log('Seeding Orchestrix database with 3 templates...');
   const db = createDatabase();
 
   await seedPermissionCatalog(db);
+  await seedDevUser(db);
 
   for (const template of templates) {
     await seedTemplate(db, template);

@@ -17,6 +17,43 @@ const COST_PER_1K: Record<string, { input: number; output: number }> = {
   "claude-haiku-3-5-20241022": { input: 0.08, output: 0.4 },
 };
 
+// Serialise OAuth calls (Claude Pro / Max subscription tokens) to avoid the
+// very tight per-minute quota that ships with those tokens. Each token gets
+// its own queue so different orgs/users don't block each other. We also
+// enforce a minimum delay between consecutive calls on the same token to
+// soften short bursts.
+const OAUTH_MIN_DELAY_MS = 10_000;
+const oauthQueues = new Map<string, Promise<unknown>>();
+const oauthLastRun = new Map<string, number>();
+
+function oauthTokenKey(token: string): string {
+  // We don't log or persist this; it's an in-memory Map key. Using a short
+  // slice keeps debug logs from leaking the token.
+  return token.length > 20
+    ? `${token.slice(0, 12)}…${token.slice(-6)}`
+    : token;
+}
+
+async function throttleOAuth<T>(token: string, fn: () => Promise<T>): Promise<T> {
+  const key = oauthTokenKey(token);
+  const prev = oauthQueues.get(key) ?? Promise.resolve();
+  const next = prev.then(async () => {
+    const last = oauthLastRun.get(key) ?? 0;
+    const waitMs = Math.max(0, OAUTH_MIN_DELAY_MS - (Date.now() - last));
+    if (waitMs > 0) {
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+    try {
+      return await fn();
+    } finally {
+      oauthLastRun.set(key, Date.now());
+    }
+  });
+  // Swallow rejections in the queue ref so the next caller isn't short-circuited.
+  oauthQueues.set(key, next.catch(() => {}));
+  return next as Promise<T>;
+}
+
 export class ClaudeAdapter implements AgentAdapter {
   readonly type = "claude" as const;
   private client: Anthropic | null = null;
@@ -28,14 +65,40 @@ export class ClaudeAdapter implements AgentAdapter {
   }
 
   async connect(): Promise<void> {
-    this.client = new Anthropic({ apiKey: this.config.apiKey });
-    log.info("Claude adapter connected");
+    const isOAuth =
+      this.config.authType === "oauth" ||
+      (this.config.authType === undefined && this.config.apiKey.startsWith("sk-ant-oat"));
+
+    if (isOAuth) {
+      // `apiKey: null` is required so the SDK doesn't fall back to reading
+      // ANTHROPIC_API_KEY from the env — having both apiKey and authToken
+      // triggers "Could not resolve authentication method" downstream.
+      this.client = new Anthropic({
+        apiKey: null,
+        authToken: this.config.apiKey,
+        defaultHeaders: { "anthropic-beta": "oauth-2025-04-20" },
+      });
+    } else {
+      this.client = new Anthropic({ apiKey: this.config.apiKey });
+    }
+    log.info({ authType: isOAuth ? "oauth" : "api_key" }, "Claude adapter connected");
   }
 
   async execute(context: PulseContext): Promise<PulseResult> {
     if (!this.client) throw new Error("Adapter not connected");
 
-    const model = this.config.model ?? DEFAULT_MODEL;
+    // Guard against garbage model IDs saved before validation landed — legacy
+    // org settings could contain single-character values that produce a 404
+    // "model: k" at the Anthropic endpoint. A real model slug always contains
+    // a hyphen and is at least 5 chars.
+    const configuredModel = this.config.model?.trim();
+    const model =
+      configuredModel && configuredModel.length >= 5 && /[-/.]/.test(configuredModel)
+        ? configuredModel
+        : DEFAULT_MODEL;
+    if (configuredModel && configuredModel !== model) {
+      log.warn({ configuredModel, fallback: model }, "rejected malformed model, falling back to default");
+    }
     const maxTokens = this.config.maxTokens ?? DEFAULT_MAX_TOKENS;
     const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const maxRetries = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
@@ -48,9 +111,12 @@ export class ClaudeAdapter implements AgentAdapter {
       : buildSystemPrompt(context);
 
     const start = performance.now();
+    const isOAuth =
+      this.config.authType === "oauth" ||
+      (this.config.authType === undefined && this.config.apiKey.startsWith("sk-ant-oat"));
 
-    try {
-      const response = await withTimeout(
+    const doCall = () =>
+      withTimeout(
         () =>
           withRetry(
             () =>
@@ -70,6 +136,11 @@ export class ClaudeAdapter implements AgentAdapter {
           ),
         timeoutMs,
       );
+
+    try {
+      // OAuth tokens have a tight quota shared with the user's Claude Code
+      // usage — we serialise + pace calls per-token to avoid flooding 429s.
+      const response = await (isOAuth ? throttleOAuth(this.config.apiKey, doCall) : doCall());
 
       const latencyMs = Math.round(performance.now() - start);
       const tokensIn = response.usage.input_tokens;
@@ -91,11 +162,12 @@ export class ClaudeAdapter implements AgentAdapter {
         costCents,
         model,
         output,
+        billingType: isOAuth ? "subscription" : "api",
         metadata: { stopReason: response.stop_reason },
       };
     } catch (err) {
       log.error({ runId: context.runId, latencyMs: Math.round(performance.now() - start), error: String(err) }, "claude execution failed");
-      throw mapAdapterError(err, "claude");
+      throw mapAdapterError(err, "claude", { authType: this.config.authType });
     } finally {
       this.activeRuns.delete(context.runId);
     }
@@ -143,10 +215,22 @@ export class ClaudeAdapter implements AgentAdapter {
 }
 
 function buildUserMessage(context: PulseContext): string {
+  const parts: string[] = [];
   if (context.mission) {
-    return `Execute mission "${context.mission.title}" (ID: ${context.mission.id}).\nPriority: ${context.mission.priority}\nStatus: ${context.mission.status}`;
+    parts.push(
+      `Mission "${context.mission.title}" (ID: ${context.mission.id}, priority: ${context.mission.priority}, status: ${context.mission.status}).`,
+    );
+    if (context.mission.description) {
+      parts.push(`\nMission description:\n${context.mission.description}`);
+    }
   }
-  return `Execute pulse run ${context.runId} (trigger: ${context.trigger}).`;
+  if (context.prompt) {
+    parts.push(context.mission ? `\nTask:\n${context.prompt}` : context.prompt);
+  }
+  if (parts.length === 0) {
+    return `No explicit task provided for pulse ${context.runId} (trigger: ${context.trigger}). Please respond with "NO_TASK: waiting for instructions" so the operator knows nothing ran.`;
+  }
+  return parts.join("\n");
 }
 
 function computeCost(model: string, tokensIn: number, tokensOut: number): number {

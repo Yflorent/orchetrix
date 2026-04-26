@@ -1,27 +1,18 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@orchestrix/ui";
 import { slideUp } from "@orchestrix/ui";
+import { formatDateTime } from "@orchestrix/shared";
 import {
   STATUS_LABELS,
   STATUS_COLORS,
   SOURCE_TYPE_LABELS,
   type KnowledgeDocumentItem,
-} from "../mock-data.js";
+} from "../types.js";
 
 interface DocumentPreviewProps {
   doc: KnowledgeDocumentItem | null;
   onClose: () => void;
   onNavigate: (id: string) => void;
-}
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
 }
 
 export function DocumentPreview({ doc, onClose, onNavigate }: DocumentPreviewProps) {
@@ -116,11 +107,11 @@ export function DocumentPreview({ doc, onClose, onNavigate }: DocumentPreviewPro
                 </div>
                 <div>
                   <span className="text-xs text-[var(--color-text-tertiary)]">Créé le</span>
-                  <p className="text-[var(--color-text-primary)]">{formatDate(doc.createdAt)}</p>
+                  <p className="text-[var(--color-text-primary)]">{formatDateTime(doc.createdAt)}</p>
                 </div>
                 <div>
                   <span className="text-xs text-[var(--color-text-tertiary)]">Modifié le</span>
-                  <p className="text-[var(--color-text-primary)]">{formatDate(doc.updatedAt)}</p>
+                  <p className="text-[var(--color-text-primary)]">{formatDateTime(doc.updatedAt)}</p>
                 </div>
                 {doc.embeddingModel && (
                   <div className="col-span-2">
@@ -161,7 +152,7 @@ export function DocumentPreview({ doc, onClose, onNavigate }: DocumentPreviewPro
                     href={doc.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-primary-600 hover:text-primary-700 break-all"
+                    className="text-sm text-[var(--color-border-focus)] hover:text-[var(--color-border-focus)] break-all"
                   >
                     {doc.sourceUrl}
                   </a>

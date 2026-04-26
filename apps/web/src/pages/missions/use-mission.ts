@@ -1,6 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { MissionStatus, MissionPriority } from "@orchestrix/shared";
+import { apiFetch } from "../../lib/api.js";
+import { useRealtimeEvent } from "../../lib/realtime.js";
+
+interface MissionUpdatePayload {
+  missionId: string;
+  organisationId: string;
+  status?: string;
+  assigneeAgentId?: string | null;
+}
+
+interface PulseUpdatePayload {
+  pulseId: string;
+  agentId: string;
+  organisationId: string;
+  missionId: string | null;
+  status: string;
+  finishedAt: string | null;
+}
 
 export interface CommentReactionSummary {
   count: number;
@@ -107,11 +125,7 @@ export function useMission(id: string | undefined): UseMissionResult {
     setLoading(true);
     setError(null);
 
-    fetch(`/api/v1/missions/${id}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<MissionDetail>;
-      })
+    apiFetch<MissionDetail>(`/api/v1/missions/${id}`)
       .then((data) => {
         if (!cancelled) {
           setMission(data);
@@ -132,11 +146,7 @@ export function useMission(id: string | undefined): UseMissionResult {
 
   const fetchComments = useCallback(() => {
     if (!id) return;
-    fetch(`/api/v1/missions/${id}/comments?limit=100`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<{ data: MissionComment[] }>;
-      })
+    apiFetch<{ data: MissionComment[] }>(`/api/v1/missions/${id}/comments?limit=100`)
       .then((data) => setComments(data.data))
       .catch(() => setComments([]));
   }, [id]);
@@ -148,13 +158,10 @@ export function useMission(id: string | undefined): UseMissionResult {
   const updateMission = useCallback(
     async (updates: Partial<MissionDetail>) => {
       if (!id || !mission) return;
-      const res = await fetch(`/api/v1/missions/${id}`, {
+      const updated = await apiFetch<MissionDetail>(`/api/v1/missions/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
       });
-      if (!res.ok) throw new Error(`Erreur ${res.status}`);
-      const updated = (await res.json()) as MissionDetail;
       setMission((prev) => (prev ? { ...prev, ...updated } : prev));
     },
     [id, mission],
@@ -163,12 +170,10 @@ export function useMission(id: string | undefined): UseMissionResult {
   const addComment = useCallback(
     async (body: string, parentId?: string) => {
       if (!id) return;
-      const res = await fetch(`/api/v1/missions/${id}/comments`, {
+      await apiFetch(`/api/v1/missions/${id}/comments`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body, parentId }),
       });
-      if (!res.ok) throw new Error(`Erreur ${res.status}`);
       fetchComments();
     },
     [id, fetchComments],
@@ -177,12 +182,10 @@ export function useMission(id: string | undefined): UseMissionResult {
   const editComment = useCallback(
     async (commentId: string, body: string) => {
       if (!id) return;
-      const res = await fetch(`/api/v1/missions/${id}/comments/${commentId}`, {
+      await apiFetch(`/api/v1/missions/${id}/comments/${commentId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body }),
       });
-      if (!res.ok) throw new Error(`Erreur ${res.status}`);
       fetchComments();
     },
     [id, fetchComments],
@@ -191,10 +194,9 @@ export function useMission(id: string | undefined): UseMissionResult {
   const deleteComment = useCallback(
     async (commentId: string) => {
       if (!id) return;
-      const res = await fetch(`/api/v1/missions/${id}/comments/${commentId}`, {
+      await apiFetch(`/api/v1/missions/${id}/comments/${commentId}`, {
         method: "DELETE",
       });
-      if (!res.ok && res.status !== 204) throw new Error(`Erreur ${res.status}`);
       fetchComments();
     },
     [id, fetchComments],
@@ -204,12 +206,10 @@ export function useMission(id: string | undefined): UseMissionResult {
     async (commentId: string, emoji: string, currentlyReacted: boolean) => {
       if (!id) return;
       const method = currentlyReacted ? "DELETE" : "POST";
-      const res = await fetch(`/api/v1/missions/${id}/comments/${commentId}/reactions`, {
+      await apiFetch(`/api/v1/missions/${id}/comments/${commentId}/reactions`, {
         method,
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ emoji }),
       });
-      if (!res.ok) throw new Error(`Erreur ${res.status}`);
       fetchComments();
     },
     [id, fetchComments],
@@ -218,12 +218,14 @@ export function useMission(id: string | undefined): UseMissionResult {
   const searchMentionables = useCallback(
     async (q: string): Promise<Mentionable[]> => {
       if (!mission?.organisationId) return [];
-      const res = await fetch(
-        `/api/v1/organisations/${mission.organisationId}/mentionables?q=${encodeURIComponent(q)}&limit=8`,
-      );
-      if (!res.ok) return [];
-      const json = (await res.json()) as { data: Mentionable[] };
-      return json.data;
+      try {
+        const json = await apiFetch<{ data: Mentionable[] }>(
+          `/api/v1/organisations/${mission.organisationId}/mentionables?q=${encodeURIComponent(q)}&limit=8`,
+        );
+        return json.data;
+      } catch {
+        return [];
+      }
     },
     [mission?.organisationId],
   );
@@ -262,6 +264,32 @@ export function useMission(id: string | undefined): UseMissionResult {
       socketRef.current = null;
     };
   }, [id]);
+
+  // Listen on the shared app socket for mission/pulse updates, refetch the
+  // mission detail when this specific mission or one of its pulses changes.
+  const refetchMission = useCallback(() => {
+    if (!id) return;
+    apiFetch<MissionDetail>(`/api/v1/missions/${id}`)
+      .then((data) => setMission(data))
+      .catch(() => {});
+  }, [id]);
+
+  useRealtimeEvent<MissionUpdatePayload>("mission:updated", (payload) => {
+    if (!id || payload.missionId !== id) return;
+    refetchMission();
+    // Pulses post their report as a mission comment on success, and the
+    // insert path bypasses the emitCommentNew socket event — pulling comments
+    // again here is the cheapest way to keep the thread in sync.
+    fetchCommentsRef.current();
+  });
+
+  useRealtimeEvent<PulseUpdatePayload>("pulse:updated", (payload) => {
+    if (!id || payload.missionId !== id) return;
+    refetchMission();
+    if (payload.status === "completed") {
+      fetchCommentsRef.current();
+    }
+  });
 
   return {
     mission,

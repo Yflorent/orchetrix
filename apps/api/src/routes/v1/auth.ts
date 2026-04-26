@@ -3,6 +3,7 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { validate } from "../../middleware/validation.js";
 import { authenticate } from "../../middleware/auth.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import * as authService from "../../services/auth.js";
 
 const router = Router();
@@ -16,6 +17,18 @@ const authRateLimit = rateLimit({
     status: 429,
     code: "RATE_LIMIT_EXCEEDED",
     message: "Too many auth attempts, please try again later",
+  },
+});
+
+const loginRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    status: 429,
+    code: "RATE_LIMIT_EXCEEDED",
+    message: "Too many login attempts, please try again later",
   },
 });
 
@@ -42,6 +55,7 @@ router.post(
   "/register",
   authRateLimit,
   validate({ body: registerSchema }),
+  auditWrite("user", "register"),
   async (req: Request, res: Response) => {
     const { email, password, name } = req.body as z.infer<typeof registerSchema>;
     const user = await authService.register(email, password, name);
@@ -51,8 +65,9 @@ router.post(
 
 router.post(
   "/login",
-  authRateLimit,
+  loginRateLimit,
   validate({ body: loginSchema }),
+  auditWrite("session", "login"),
   async (req: Request, res: Response) => {
     const { email, password } = req.body as z.infer<typeof loginSchema>;
     const result = await authService.login(email, password, {
@@ -66,6 +81,7 @@ router.post(
 router.post(
   "/refresh",
   validate({ body: refreshSchema }),
+  auditWrite("session", "refresh"),
   async (req: Request, res: Response) => {
     const { refreshToken } = req.body as z.infer<typeof refreshSchema>;
     const tokens = await authService.refresh(refreshToken, {
@@ -80,6 +96,7 @@ router.post(
   "/logout",
   authenticate,
   validate({ body: logoutSchema }),
+  auditWrite("session", "logout"),
   async (req: Request, res: Response) => {
     const { refreshToken } = req.body as z.infer<typeof logoutSchema>;
     await authService.logout(refreshToken);

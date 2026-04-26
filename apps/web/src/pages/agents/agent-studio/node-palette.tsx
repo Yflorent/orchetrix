@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { cn } from "@orchestrix/ui";
-import { PALETTE_ITEMS, MOCK_WORKFLOW_TEMPLATES, type PaletteItem, type WorkflowNodeType } from "./types.js";
+import { PALETTE_ITEMS, type PaletteItem, type WorkflowNodeType, type WorkflowTemplate } from "./types.js";
 
 function PaletteIcon({ type }: { type: WorkflowNodeType }) {
   const c = "w-5 h-5";
@@ -23,6 +23,8 @@ function PaletteIcon({ type }: { type: WorkflowNodeType }) {
 interface NodePaletteProps {
   onAddNode: (type: WorkflowNodeType) => void;
   onLoadTemplate: (templateId: string) => void;
+  templates: WorkflowTemplate[];
+  templatesLoading: boolean;
   collapsed: boolean;
   onToggle: () => void;
 }
@@ -63,7 +65,7 @@ function DraggableItem({ item, onAddNode }: { item: PaletteItem; onAddNode: (typ
   );
 }
 
-export function NodePalette({ onAddNode, onLoadTemplate, collapsed, onToggle }: NodePaletteProps) {
+export function NodePalette({ onAddNode, onLoadTemplate, templates, templatesLoading, collapsed, onToggle }: NodePaletteProps) {
   if (collapsed) {
     return (
       <div className="w-12 border-r border-[var(--color-border)] bg-[var(--color-bg-primary)] flex flex-col items-center py-3 gap-2">
@@ -106,21 +108,27 @@ export function NodePalette({ onAddNode, onLoadTemplate, collapsed, onToggle }: 
       <div className="border-t border-[var(--color-border)] p-2">
         <h4 className="text-[10px] font-bold text-[var(--color-text-tertiary)] uppercase tracking-wider px-1 mb-1.5">Templates</h4>
         <div className="space-y-1">
-          {MOCK_WORKFLOW_TEMPLATES.map((tpl) => (
-            <button
-              key={tpl.id}
-              onClick={() => onLoadTemplate(tpl.id)}
-              className={cn(
-                "w-full text-left px-3 py-2 rounded-lg text-xs",
-                "bg-[var(--color-bg-primary)] hover:bg-[var(--color-bg-secondary)]",
-                "border border-transparent hover:border-[var(--color-border)]",
-                "transition-all duration-150",
-              )}
-            >
-              <p className="font-semibold text-[var(--color-text-primary)]">{tpl.name}</p>
-              <p className="text-[10px] text-[var(--color-text-tertiary)] mt-0.5">{tpl.description}</p>
-            </button>
-          ))}
+          {templatesLoading ? (
+            <p className="text-[10px] text-[var(--color-text-tertiary)] px-3 py-2">Chargement...</p>
+          ) : templates.length === 0 ? (
+            <p className="text-[10px] text-[var(--color-text-tertiary)] px-3 py-2">Aucun template sauvegarde</p>
+          ) : (
+            templates.map((tpl) => (
+              <button
+                key={tpl.id}
+                onClick={() => onLoadTemplate(tpl.id)}
+                className={cn(
+                  "w-full text-left px-3 py-2 rounded-lg text-xs",
+                  "bg-[var(--color-bg-primary)] hover:bg-[var(--color-bg-secondary)]",
+                  "border border-transparent hover:border-[var(--color-border)]",
+                  "transition-all duration-150",
+                )}
+              >
+                <p className="font-semibold text-[var(--color-text-primary)]">{tpl.name}</p>
+                <p className="text-[10px] text-[var(--color-text-tertiary)] mt-0.5">{tpl.description}</p>
+              </button>
+            ))
+          )}
         </div>
       </div>
     </div>

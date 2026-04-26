@@ -1,0 +1,75 @@
+# Tutoriel : Systeme de Pulses
+
+Les **Pulses** sont le moteur d'execution d'Orchestrix. Ils declenchent periodiquement les agents pour traiter leurs missions.
+
+## Fonctionnement
+
+Un pulse est un cycle d'execution qui :
+
+1. Identifie les agents avec des missions en attente
+2. Declenche chaque agent pour traiter ses missions
+3. Collecte les resultats et met a jour les statuts
+4. Enregistre les metriques d'execution
+
+## Configuration
+
+### Intervalle de Pulse
+
+```bash
+POST /api/v1/pulses/config
+{
+  "intervalMs": 1800000,
+  "maxConcurrentAgents": 5,
+  "enabled": true
+}
+```
+
+### Declenchement Manuel
+
+```bash
+POST /api/v1/pulses/trigger
+{
+  "agentId": "uuid-optionnel-pour-cibler-un-agent"
+}
+```
+
+## Dashboard Temps Reel
+
+Le tableau de bord affiche en temps reel :
+
+- **Heatmap d'activite** : charge de travail par agent sur 7 jours
+- **Logs d'execution** : entrees chronologiques avec timestamps
+- **Metriques** : duree moyenne, taux de succes, missions traitees
+
+Les mises a jour sont transmises via **WebSocket** (Socket.io) pour une experience reactive.
+
+## Simulation et Replay
+
+### Mode Simulation
+
+Testez l'execution d'un agent sans impact sur les donnees de production :
+
+```bash
+POST /api/v1/sandboxes
+{
+  "agentId": "uuid-de-l-agent",
+  "missionId": "uuid-de-la-mission"
+}
+```
+
+### Replay
+
+Rejouez une execution passee pour debug et analyse :
+
+```bash
+POST /api/v1/replay/:runId
+```
+
+Le replay affiche les logs structures, les appels d'outils et les decisions de l'agent.
+
+## Bonnes Pratiques
+
+1. **Adaptez l'intervalle** a la charge de travail (30 min par defaut)
+2. **Limitez la concurrence** pour eviter les conflits de ressources
+3. **Utilisez la simulation** avant de deployer de nouveaux agents en production
+4. **Surveillez les metriques** pour detecter les agents sous-performants

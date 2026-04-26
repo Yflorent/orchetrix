@@ -27,7 +27,7 @@ export function ProfileHeader({ agent }: ProfileHeaderProps) {
       </Avatar>
 
       <div className="flex-1 min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
+        <h1 className="text-xl font-medium text-[var(--color-text-primary)] tracking-tight">
           {agent.name}
         </h1>
         <p className="text-sm text-[var(--color-text-secondary)] mt-0.5">

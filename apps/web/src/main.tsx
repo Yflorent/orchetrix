@@ -36,11 +36,16 @@ const StorePage = lazy(() => import("./pages/store/store.js").then(m => ({ defau
 const InstalledPage = lazy(() => import("./pages/store/installed.js").then(m => ({ default: m.InstalledPage })));
 const SimulationConsolePage = lazy(() => import("./pages/simulation/simulation-console.js").then(m => ({ default: m.SimulationConsolePage })));
 const AgentStudioPage = lazy(() => import("./pages/agents/agent-studio/agent-studio.js").then(m => ({ default: m.AgentStudioPage })));
+const AgentsListPage = lazy(() => import("./pages/agents/agents-list.js").then(m => ({ default: m.AgentsListPage })));
 const PulsesListPage = lazy(() => import("./pages/pulses/pulses-list.js").then(m => ({ default: m.PulsesListPage })));
 const PulseDetailPage = lazy(() => import("./pages/pulses/pulse-detail.js").then(m => ({ default: m.PulseDetailPage })));
 const PulseWizardPage = lazy(() => import("./pages/pulses/pulse-wizard.js").then(m => ({ default: m.PulseWizardPage })));
 const SettingsPage = lazy(() => import("./pages/settings/settings.js").then(m => ({ default: m.SettingsPage })));
 const OrganisationSettingsPage = lazy(() => import("./pages/organisations/settings.js").then(m => ({ default: m.OrganisationSettingsPage })));
+const OrganisationsAdminPage = lazy(() => import("./pages/organisations/organisations-admin.js").then(m => ({ default: m.OrganisationsAdminPage })));
+const LoginPage = lazy(() => import("./pages/auth/login.js").then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import("./pages/auth/register.js").then(m => ({ default: m.RegisterPage })));
+const MeshPage = lazy(() => import("./pages/mesh/mesh-page.js").then(m => ({ default: m.MeshPage })));
 
 function PageLoader() {
   return (
@@ -92,9 +97,15 @@ createRoot(root).render(
     <BrowserRouter>
       <ApiErrorHandler />
       <Routes>
+        <Route path="/login" element={<Suspense fallback={<PageLoader />}><LoginPage /></Suspense>} />
+        <Route path="/register" element={<Suspense fallback={<PageLoader />}><RegisterPage /></Suspense>} />
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Suspense fallback={<PageLoader />}><DashboardPage /></Suspense>} />
           <Route path="/dashboard/analytics" element={<Suspense fallback={<PageLoader />}><AnalyticsDashboardPage /></Suspense>} />
+          <Route
+            path="/organisations"
+            element={<Suspense fallback={<PageLoader />}><OrganisationsAdminPage /></Suspense>}
+          />
           <Route
             path="/organisations/new"
             element={<Suspense fallback={<PageLoader />}><CreateOrganisationPage /></Suspense>}
@@ -107,6 +118,7 @@ createRoot(root).render(
             path="/organisations/:id/settings"
             element={<Suspense fallback={<PageLoader />}><OrganisationSettingsPage /></Suspense>}
           />
+          <Route path="/agents" element={<Suspense fallback={<PageLoader />}><AgentsListPage /></Suspense>} />
           <Route path="/agents/studio" element={<Suspense fallback={<PageLoader />}><AgentStudioPage /></Suspense>} />
           <Route path="/agents/:id" element={<Suspense fallback={<PageLoader />}><AgentDetailPage /></Suspense>} />
           <Route path="/missions" element={<Navigate to="/missions/board" replace />} />
@@ -126,6 +138,7 @@ createRoot(root).render(
           <Route path="/pulses" element={<Suspense fallback={<PageLoader />}><PulsesListPage /></Suspense>} />
           <Route path="/pulses/new" element={<Suspense fallback={<PageLoader />}><PulseWizardPage /></Suspense>} />
           <Route path="/pulses/:id" element={<Suspense fallback={<PageLoader />}><PulseDetailPage /></Suspense>} />
+          <Route path="/mesh" element={<Suspense fallback={<PageLoader />}><MeshPage /></Suspense>} />
           <Route path="/simulation" element={<Suspense fallback={<PageLoader />}><SimulationConsolePage /></Suspense>} />
           <Route path="/settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
           <Route path="/errors/403" element={<ForbiddenPage />} />

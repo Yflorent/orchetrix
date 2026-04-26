@@ -3,14 +3,14 @@ import { persist } from "zustand/middleware";
 
 interface OrgState {
   currentOrgId: string | null;
-  setCurrentOrgId: (id: string) => void;
+  setCurrentOrgId: (id: string | null) => void;
 }
 
 export const useOrgStore = create<OrgState>()(
   persist(
     (set) => ({
       currentOrgId: null,
-      setCurrentOrgId: (id: string) => set({ currentOrgId: id }),
+      setCurrentOrgId: (id: string | null) => set({ currentOrgId: id }),
     }),
     {
       name: "orgId",
@@ -36,4 +36,8 @@ export const useOrgStore = create<OrgState>()(
 
 export function useCurrentOrgId(): string {
   return useOrgStore((s) => s.currentOrgId) ?? "default";
+}
+
+export function useCurrentOrgIdOrNull(): string | null {
+  return useOrgStore((s) => s.currentOrgId);
 }

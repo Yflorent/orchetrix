@@ -47,6 +47,28 @@ export interface SearchResponse {
   query: string;
   totalEstimate: number;
   searchTimeMs: number;
+  /** Actual mode used — may differ from `input.mode` when embeddings are
+   * unavailable (PGlite without pgvector, or OpenAI key missing) and we fall
+   * back to text search. */
+  mode: "hybrid" | "semantic" | "text";
+  /** When present, the UI should surface this message so the user knows why
+   * semantic quality may be lower than expected. */
+  fallbackReason?: string;
+}
+
+/**
+ * Returns true when embeddings + pgvector are both live. Hybrid/semantic modes
+ * need both — if either is missing we fall back to text search.
+ */
+function isEmbeddingSearchAvailable(): { ok: true } | { ok: false; reason: string } {
+  const env = getEnv();
+  if (env.DATABASE_MODE === "pglite") {
+    return { ok: false, reason: "pgvector not available in PGlite — using text search" };
+  }
+  if (env.EMBEDDING_PROVIDER === "openai" && !env.OPENAI_API_KEY) {
+    return { ok: false, reason: "OPENAI_API_KEY not set — using text search" };
+  }
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +302,16 @@ export async function search(input: SearchInput): Promise<SearchResponse> {
   const startTime = Date.now();
 
   const limit = Math.min(input.limit ?? 20, 50);
-  const mode = input.mode ?? "hybrid";
+  const requestedMode = input.mode ?? "hybrid";
+  let mode: "hybrid" | "semantic" | "text" = requestedMode;
+  let fallbackReason: string | undefined;
+  if (requestedMode !== "text") {
+    const embeddings = isEmbeddingSearchAvailable();
+    if (!embeddings.ok) {
+      mode = "text";
+      fallbackReason = embeddings.reason;
+    }
+  }
   const semanticWeight = env.SEARCH_SEMANTIC_WEIGHT;
   const threshold = env.SEARCH_SIMILARITY_THRESHOLD;
 
@@ -310,7 +341,14 @@ export async function search(input: SearchInput): Promise<SearchResponse> {
       .join(" & ");
 
     if (!tsQuery) {
-      return { results: [], query: input.query, totalEstimate: 0, searchTimeMs: 0 };
+      return {
+        results: [],
+        query: input.query,
+        totalEstimate: 0,
+        searchTimeMs: 0,
+        mode,
+        ...(fallbackReason ? { fallbackReason } : {}),
+      };
     }
 
     rows = (await db.execute(sql`
@@ -383,10 +421,16 @@ export async function search(input: SearchInput): Promise<SearchResponse> {
     `)) as unknown as Record<string, unknown>[];
   }
 
+  // Drizzle's db.execute returns { rows: [...] } on PGlite and postgres-js,
+  // but older signatures returned the array directly. Normalise here.
+  const rowArray: Record<string, unknown>[] = Array.isArray(rows)
+    ? rows
+    : ((rows as unknown as { rows?: Record<string, unknown>[] }).rows ?? []);
+
   const seen = new Set<string>();
   const results: SearchResult[] = [];
 
-  for (const row of rows) {
+  for (const row of rowArray) {
     const groupKey = `${row.source_type}:${row.parent_id ?? row.source_id}`;
     if (seen.has(groupKey)) continue;
     seen.add(groupKey);
@@ -409,5 +453,7 @@ export async function search(input: SearchInput): Promise<SearchResponse> {
     query: input.query,
     totalEstimate: results.length,
     searchTimeMs: Date.now() - startTime,
+    mode,
+    ...(fallbackReason ? { fallbackReason } : {}),
   };
 }

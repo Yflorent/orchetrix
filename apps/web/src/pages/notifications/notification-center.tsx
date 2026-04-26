@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Badge, Card, Button, TooltipProvider } from "@orchestrix/ui";
 import { pageTransition, fadeIn, listStagger, cardHover, pulseIndicator } from "@orchestrix/ui";
+import { timeAgo } from "@orchestrix/shared";
 import { useNotifications } from "./use-notifications.js";
 import {
   NOTIFICATION_CHANNELS,
@@ -53,14 +54,6 @@ const SEVERITY_LABELS: Record<NotificationSeverity, string> = {
   critical: "Critique",
   success: "Succès",
 };
-
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  if (diff < 60_000) return "à l'instant";
-  if (diff < 3600_000) return `il y a ${Math.round(diff / 60_000)}min`;
-  if (diff < 86400_000) return `il y a ${Math.round(diff / 3600_000)}h`;
-  return `il y a ${Math.round(diff / 86400_000)}j`;
-}
 
 function NotificationRow({
   notif,
@@ -301,7 +294,7 @@ export function NotificationCenterPage() {
 
   return (
     <TooltipProvider>
-      <motion.div className="min-h-screen bg-[var(--color-bg-secondary)]" {...pageTransition}>
+      <motion.div className="min-h-screen bg-[var(--color-bg-primary)]" {...pageTransition}>
         {/* Header */}
         <header className="sticky top-0 z-10 bg-[var(--color-bg-primary)] border-b border-[var(--color-border)] px-6 py-4">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">

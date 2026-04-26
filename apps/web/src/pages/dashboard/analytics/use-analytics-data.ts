@@ -9,8 +9,7 @@ import type {
   WidgetSource,
 } from "./types.js";
 import { apiFetch } from "../../../lib/api.js";
-
-const ORG_SLUG = "default";
+import { useCurrentOrgId } from "../../../lib/org-context.js";
 
 function periodToDateRange(period: AnalyticsFilters["period"]): { startDate: string; endDate: string } {
   const end = new Date();
@@ -43,10 +42,11 @@ function useAnalyticsEndpoint<T>(
   path: string,
   query: string,
 ): Fetchable<T> {
+  const orgId = useCurrentOrgId();
   const { data = null, isLoading: loading, error, refetch } = useQuery({
-    queryKey: ["analytics", path, query],
+    queryKey: ["analytics", orgId, path, query],
     queryFn: () =>
-      apiFetch<T>(`/api/v1/organisations/${ORG_SLUG}/analytics/${path}?${query}`),
+      apiFetch<T>(`/api/v1/organisations/${orgId}/analytics/${path}?${query}`).catch(() => null as T),
   });
 
   return {

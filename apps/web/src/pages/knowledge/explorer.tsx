@@ -16,7 +16,6 @@ import { DocumentPreview } from "./components/document-preview.js";
 import { KnowledgeGraph } from "./components/knowledge-graph.js";
 import { UploadZone } from "./components/upload-zone.js";
 import {
-  mockTags,
   STATUS_LABELS,
   SOURCE_TYPE_LABELS,
   type KnowledgeFilters,
@@ -24,7 +23,8 @@ import {
   type KnowledgeDocumentStatus,
   type KnowledgeSourceType,
   type KnowledgeDocumentItem,
-} from "./mock-data.js";
+} from "./types.js";
+import { useKnowledgeTags } from "./use-knowledge.js";
 
 type ViewMode = "grid" | "list" | "graph";
 
@@ -107,9 +107,9 @@ function MultiSelectDropdown<T extends string>({
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-primary-100 text-primary-800 px-2.5 py-0.5 text-xs font-medium">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-info-bg)] text-[var(--color-border-focus)] px-2.5 py-0.5 text-xs font-medium">
       {label}
-      <button onClick={onRemove} className="ml-0.5 hover:text-primary-600 cursor-pointer">
+      <button onClick={onRemove} className="ml-0.5 hover:text-[var(--color-border-focus)] cursor-pointer">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
           <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
@@ -176,6 +176,7 @@ function ViewToggle({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode
 }
 
 export function KnowledgeExplorerPage() {
+  const tags = useKnowledgeTags();
   const [filters, setFilters] = useState<KnowledgeFilters>({});
   const [sorts] = useState<KnowledgeSortField[]>([{ field: "updatedAt", direction: "desc" }]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -280,7 +281,7 @@ export function KnowledgeExplorerPage() {
       }),
     );
     filters.tags?.forEach((tagId) => {
-      const tag = mockTags.find((t) => t.id === tagId);
+      const tag = tags.find((t) => t.id === tagId);
       chips.push({
         label: tag?.name ?? tagId,
         remove: () => setFilters((f) => ({ ...f, tags: f.tags?.filter((x) => x !== tagId) })),
@@ -297,7 +298,7 @@ export function KnowledgeExplorerPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Base de connaissances</h1>
+            <h1 className="text-xl font-medium text-[var(--color-text-primary)] tracking-tight">Base de connaissances</h1>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
               {total} document{total !== 1 ? "s" : ""}
               {hasActiveFilters && " (filtrés)"}
@@ -384,7 +385,7 @@ export function KnowledgeExplorerPage() {
 
         {/* Tags */}
         <div className="mb-6">
-          <TagFilter tags={mockTags} selectedTags={filters.tags ?? []} onToggle={handleToggleTag} />
+          <TagFilter tags={tags} selectedTags={filters.tags ?? []} onToggle={handleToggleTag} />
         </div>
 
         {/* Batch bar */}
@@ -392,7 +393,7 @@ export function KnowledgeExplorerPage() {
           {selected.size > 0 && (
             <motion.div
               {...fadeIn}
-              className="mb-4 flex items-center gap-3 rounded-lg bg-primary-50 border border-primary-200 px-4 py-2"
+              className="mb-4 flex items-center gap-3 rounded-lg bg-[var(--color-info-bg)] border border-[var(--color-border-focus)]/30 px-4 py-2"
             >
               <span className="text-sm font-medium text-primary-800">
                 {selected.size} sélectionné{selected.size > 1 ? "s" : ""}

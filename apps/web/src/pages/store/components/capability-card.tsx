@@ -27,13 +27,13 @@ export function CapabilityCard({ listing, focused, onClick }: CapabilityCardProp
       <Card
         className={`h-full cursor-pointer transition-all ${
           focused ? "ring-2 ring-primary-500 ring-offset-2" : ""
-        } ${listing.isFeatured ? "border-primary-200" : ""}`}
+        } ${listing.isFeatured ? "border-[var(--color-border-focus)]/30" : ""}`}
         onClick={() => onClick(listing.id)}
       >
         <CardContent className="p-4 flex flex-col h-full">
           {listing.isFeatured && (
             <div className="flex items-center gap-1 mb-2">
-              <span className="text-xs font-semibold text-primary-600 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[var(--color-border-focus)] uppercase tracking-wider">
                 Mis en avant
               </span>
             </div>
@@ -48,7 +48,7 @@ export function CapabilityCard({ listing, focused, onClick }: CapabilityCardProp
                 {listing.title}
               </h3>
               <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">
-                {listing.author.name} · v{listing.version}
+                {listing.author?.name ?? "Inconnu"} · v{listing.version ?? "1.0.0"}
               </p>
             </div>
           </div>

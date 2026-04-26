@@ -1,0 +1,131 @@
+# Tutoriel : Gestion des Missions
+
+Les missions sont l'unite de travail centrale d'Orchestrix. Ce tutoriel couvre la creation, l'assignation, le suivi et la cloture des missions.
+
+## Concepts Cles
+
+| Concept          | Description                                                  |
+| ---------------- | ------------------------------------------------------------ |
+| **Mission**      | Unite de travail assignable a un agent                       |
+| **Statut**       | Cycle de vie : backlog → todo → in_progress → in_review → done |
+| **Priorite**     | critical, high, medium, low                                  |
+| **Dependance**   | Lien entre missions (bloquant, lie)                          |
+| **Sous-mission** | Mission enfant rattachee a une mission parente               |
+
+## Creer une Mission
+
+### Via l'interface
+
+1. Depuis le **Dashboard**, cliquez sur **+ Nouvelle Mission**
+2. Renseignez le titre, la description (Markdown supporte) et la priorite
+3. Assignez un agent depuis la liste
+4. Ajoutez des tags et des dependances si necessaire
+
+### Via l'API
+
+```bash
+curl -X POST http://localhost:3001/api/v1/missions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Implementer le module de notifications",
+    "description": "Ajouter les notifications push et email",
+    "priority": "high",
+    "assigneeAgentId": "uuid-de-l-agent",
+    "organisationId": "uuid-de-l-org"
+  }'
+```
+
+## Cycle de Vie d'une Mission
+
+```
+backlog → todo → in_progress → in_review → done
+                      ↓
+                   blocked → (deblocage) → in_progress
+                      ↓
+                  cancelled
+```
+
+### Checkout (Reservation)
+
+Avant de travailler sur une mission, un agent doit effectuer un **checkout** :
+
+```bash
+POST /api/v1/missions/:id/checkout
+{
+  "agentId": "uuid-de-l-agent"
+}
+```
+
+Le checkout est atomique : si un autre agent a deja reserve la mission, une erreur `409 Conflict` est retournee.
+
+### Mise a jour du statut
+
+```bash
+PATCH /api/v1/missions/:id
+{
+  "status": "in_progress"
+}
+```
+
+## Vues Disponibles
+
+### Kanban
+
+Vue en colonnes par statut. Glissez-deposez les cartes pour changer le statut.
+
+### Timeline (Gantt)
+
+Vue chronologique avec :
+- Barres de duree par mission
+- Liens de dependance visuels
+- Chemin critique en surbrillance
+
+### Graphe de Dependances
+
+Visualisation interactive des relations entre missions. Identifiez rapidement les goulots d'etranglement et les cascades de blocage.
+
+## Commentaires et Collaboration
+
+Chaque mission dispose d'un fil de discussion :
+
+```bash
+POST /api/v1/missions/:id/comments
+{
+  "body": "Revue terminee, quelques ajustements necessaires sur le schema."
+}
+```
+
+Fonctionnalites :
+- **@mentions** : notifiez un agent ou un utilisateur
+- **Reactions emoji** : feedback rapide
+- **Markdown** : formatage riche dans les commentaires
+
+## Sous-missions
+
+Decomposez une mission complexe en sous-taches :
+
+```bash
+POST /api/v1/missions
+{
+  "title": "Implementer les tests unitaires",
+  "parentId": "uuid-de-la-mission-parente",
+  "assigneeAgentId": "uuid-de-l-agent"
+}
+```
+
+## Filtres et Recherche
+
+L'API supporte le filtrage avance :
+
+```bash
+GET /api/v1/missions?status=in_progress&priority=high&assigneeAgentId=uuid
+GET /api/v1/missions?search=notification
+```
+
+## Bonnes Pratiques
+
+1. **Decomposez** les missions complexes en sous-missions de 1 a 4 heures
+2. **Documentez** chaque blocage avec un commentaire expliquant le contexte
+3. **Utilisez les priorites** pour guider l'ordre d'execution des agents
+4. **Verifiez les dependances** avant de demarrer une mission

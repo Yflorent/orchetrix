@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import * as bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { eq, and, gt } from "drizzle-orm";
+import { eq, and, gt, sql } from "drizzle-orm";
 import { getDatabase, users, sessions, organisationMembers } from "@orchestrix/db";
 import { getEnv } from "../config/index.js";
 import { ApiError } from "../errors/index.js";
@@ -57,10 +57,13 @@ export async function register(email: string, password: string, name: string) {
       passwordHash,
       name,
     })
-    .returning({ id: users.id, email: users.email, name: users.name });
+    .returning();
 
-  return user!;
+  return { id: user!.id, email: user!.email, name: user!.name };
 }
+
+const LOCKOUT_THRESHOLD = 10;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
 export async function login(email: string, password: string, meta: { ip?: string; userAgent?: string }) {
   const db = getDatabase();
@@ -72,6 +75,8 @@ export async function login(email: string, password: string, meta: { ip?: string
       email: users.email,
       name: users.name,
       passwordHash: users.passwordHash,
+      failedLoginAttempts: users.failedLoginAttempts,
+      lockedUntil: users.lockedUntil,
     })
     .from(users)
     .where(eq(users.email, email.toLowerCase()))
@@ -81,9 +86,25 @@ export async function login(email: string, password: string, meta: { ip?: string
     throw new ApiError(401, "AUTH_INVALID_CREDENTIALS", "Invalid email or password");
   }
 
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    throw new ApiError(423, "AUTH_ACCOUNT_LOCKED", "Account temporarily locked due to too many failed attempts. Try again later.");
+  }
+
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
+    const newCount = user.failedLoginAttempts + 1;
+    const updateData: Record<string, unknown> = {
+      failedLoginAttempts: sql`${users.failedLoginAttempts} + 1`,
+    };
+    if (newCount >= LOCKOUT_THRESHOLD) {
+      updateData.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
+    }
+    await db.update(users).set(updateData).where(eq(users.id, user.id));
     throw new ApiError(401, "AUTH_INVALID_CREDENTIALS", "Invalid email or password");
+  }
+
+  if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+    await db.update(users).set({ failedLoginAttempts: 0, lockedUntil: null }).where(eq(users.id, user.id));
   }
 
   const membership = await db

@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../../lib/api.js";
+import { useCurrentOrgId } from "../../../lib/org-context.js";
 
 interface ActivityResponse {
   data: { date: string; count: number }[];
 }
 
 export function ActivitySparkline({ agentId }: { agentId?: string }) {
+  const orgId = useCurrentOrgId();
   const { data } = useQuery({
-    queryKey: ["agent-activity-sparkline", agentId],
+    queryKey: ["agent-activity-sparkline", orgId, agentId],
     queryFn: () =>
       apiFetch<ActivityResponse>(
-        `/api/v1/organisations/default/analytics/agent-activity?agentId=${agentId ?? ""}`,
-      ),
+        `/api/v1/organisations/${orgId}/analytics/agent-activity?agentId=${agentId ?? ""}`,
+      ).catch(() => ({ data: [] })),
   });
 
   const points = data?.data ?? [];

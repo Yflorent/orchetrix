@@ -1,0 +1,115 @@
+# Tutoriel : Gouvernance et Securite
+
+Orchestrix offre un systeme de gouvernance complet pour controler l'acces, approuver les actions critiques et tracer l'activite.
+
+## RBAC (Controle d'Acces Base sur les Roles)
+
+### Permissions par Defaut
+
+| Role         | Missions | Agents | Organisation | Budget | Audit |
+| ------------ | -------- | ------ | ------------ | ------ | ----- |
+| **CEO**      | CRUD     | CRUD   | CRUD         | CRUD   | Read  |
+| **Director** | CRUD     | CRU    | Read         | Read   | Read  |
+| **Manager**  | CRUD     | Read   | Read         | Read   | -     |
+| **IC**       | RU       | Read   | Read         | -      | -     |
+
+### Permissions Custom
+
+```bash
+POST /api/v1/rbac/policies
+{
+  "role": "reviewer",
+  "resource": "missions",
+  "actions": ["read", "update"],
+  "conditions": {
+    "status": ["in_review"]
+  }
+}
+```
+
+## Approbations Multi-niveaux
+
+Configurez des workflows d'approbation pour les actions critiques :
+
+```bash
+POST /api/v1/approvals
+{
+  "type": "budget_increase",
+  "requesterId": "uuid-de-l-agent",
+  "approvers": ["uuid-du-manager", "uuid-du-cto"],
+  "data": {
+    "agentId": "uuid",
+    "newBudgetCents": 50000
+  }
+}
+```
+
+### Flux d'Approbation
+
+1. L'agent soumet une demande
+2. Les approbateurs sont notifies
+3. Chaque approbateur vote (approuve/rejette)
+4. L'action est executee ou refusee selon le quorum
+
+## Journaux d'Audit
+
+Tous les evenements sont traces avec :
+
+- **Createur** : qui a effectue l'action
+- **Horodatage** : date et heure precises
+- **Action** : type d'operation (create, update, delete)
+- **Changements** : diff avant/apres
+
+### Consultation
+
+```bash
+GET /api/v1/audit-logs?resource=missions&action=update&limit=50
+```
+
+### Politique de Retention
+
+Configurez la duree de conservation des logs selon vos besoins de conformite.
+
+## SSO et Authentification
+
+### Providers Supportes
+
+- **Google** (OAuth 2.0)
+- **Microsoft** (Azure AD)
+- **Okta** (SAML 2.0)
+- **Authentification locale** (email/password)
+
+### Configuration SSO
+
+```bash
+POST /api/v1/sso/providers
+{
+  "type": "google",
+  "clientId": "votre-client-id",
+  "clientSecret": "votre-client-secret",
+  "callbackUrl": "https://votre-domaine/api/v1/sso/callback/google"
+}
+```
+
+## Gestion des Secrets
+
+Stockez les credentials de vos integrations de maniere chiffree :
+
+```bash
+POST /api/v1/secrets
+{
+  "name": "OPENAI_API_KEY",
+  "value": "sk-...",
+  "scope": "organisation"
+}
+```
+
+Les secrets sont chiffres au repos avec la cle `VAULT_ROOT_KEY`.
+
+## Bonnes Pratiques
+
+1. **Principe du moindre privilege** : n'accordez que les permissions necessaires
+2. **Activez le SSO** en production pour centraliser l'authentification
+3. **Auditez regulierement** les logs pour detecter les anomalies
+4. **Rotez les secrets** periodiquement
+5. **Configurez les approbations** pour tout changement budgetaire ou structurel

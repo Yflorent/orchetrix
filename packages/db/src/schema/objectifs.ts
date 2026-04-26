@@ -1,5 +1,6 @@
-import { pgTable, uuid, varchar, timestamp, text, real, date, index, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, timestamp, text, real, date, index, jsonb, boolean, uniqueIndex } from 'drizzle-orm/pg-core';
 import { organisations } from './organisations';
+import { agents } from './agents';
 
 export const objectifs = pgTable('objectifs', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -34,8 +35,23 @@ export const projects = pgTable('projects', {
 export const projectWorkspaces = pgTable('project_workspaces', {
   id: uuid('id').defaultRandom().primaryKey(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  label: varchar('label', { length: 255 }),
   cwd: text('cwd'),
   repoUrl: text('repo_url'),
   branch: varchar('branch', { length: 255 }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('idx_project_workspaces_project').on(table.projectId),
+]);
+
+export const agentWorkspaces = pgTable('agent_workspaces', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  agentId: uuid('agent_id').notNull().references(() => agents.id, { onDelete: 'cascade' }),
+  workspaceId: uuid('workspace_id').notNull().references(() => projectWorkspaces.id, { onDelete: 'cascade' }),
+  isActive: boolean('is_active').notNull().default(false),
+  assignedAt: timestamp('assigned_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('uq_agent_workspace').on(table.agentId, table.workspaceId),
+  index('idx_agent_workspaces_agent').on(table.agentId),
+]);

@@ -1,10 +1,12 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import {
   CHANNELS,
+  archiveNotification,
   createRoutingRule,
   deleteRoutingRule,
   emitEvent,
@@ -16,12 +18,15 @@ import {
   listRoutingRules,
   markAllAsRead,
   markAsRead,
+  markAsUnread,
   updateRoutingRule,
   upsertPreference,
   type Channel,
 } from "../../services/notifications.js";
 
 const router = Router();
+
+router.param("orgId", resolveDefaultOrgId);
 
 const orgParams = z.object({ orgId: z.string().uuid() });
 const ruleIdParams = z.object({ orgId: z.string().uuid(), ruleId: z.string().uuid() });
@@ -97,6 +102,7 @@ router.post(
   "/organisations/:orgId/notifications/events",
   validate({ params: orgParams, body: emitBody }),
   tenantContext,
+  auditWrite("notification_event"),
   async (req: Request, res: Response) => {
     const result = await emitEvent({
       organisationId: req.organisationId!,
@@ -123,6 +129,7 @@ router.post(
   "/organisations/:orgId/notifications/rules",
   validate({ params: orgParams, body: createRuleBody }),
   tenantContext,
+  auditWrite("notification_rule"),
   async (req: Request, res: Response) => {
     const rule = await createRoutingRule({
       organisationId: req.organisationId!,
@@ -158,6 +165,7 @@ router.patch(
   "/organisations/:orgId/notifications/rules/:ruleId",
   validate({ params: ruleIdParams, body: updateRuleBody }),
   tenantContext,
+  auditWrite("notification_rule"),
   async (req: Request, res: Response) => {
     const { ruleId } = ruleIdParams.parse(req.params);
     const rule = await updateRoutingRule(ruleId, req.organisationId!, req.body);
@@ -169,6 +177,7 @@ router.delete(
   "/organisations/:orgId/notifications/rules/:ruleId",
   validate({ params: ruleIdParams }),
   tenantContext,
+  auditWrite("notification_rule"),
   async (req: Request, res: Response) => {
     const { ruleId } = ruleIdParams.parse(req.params);
     await deleteRoutingRule(ruleId, req.organisationId!);
@@ -192,6 +201,7 @@ router.put(
   "/organisations/:orgId/notifications/preferences",
   validate({ params: orgParams, body: preferenceBody }),
   tenantContext,
+  auditWrite("notification_preference", "upsert"),
   async (req: Request, res: Response) => {
     const pref = await upsertPreference({
       userId: req.user!.sub,
@@ -237,6 +247,7 @@ router.post(
   "/organisations/:orgId/notifications/:notificationId/read",
   validate({ params: notifIdParams }),
   tenantContext,
+  auditWrite("notification", "read"),
   async (req: Request, res: Response) => {
     const { notificationId } = notifIdParams.parse(req.params);
     const row = await markAsRead(notificationId, req.organisationId!, req.user!.sub);
@@ -248,9 +259,34 @@ router.post(
   "/organisations/:orgId/notifications/read-all",
   validate({ params: orgParams }),
   tenantContext,
+  auditWrite("notification", "read_all"),
   async (req: Request, res: Response) => {
     const result = await markAllAsRead(req.organisationId!, req.user!.sub);
     res.json(result);
+  },
+);
+
+router.post(
+  "/organisations/:orgId/notifications/:notificationId/unread",
+  validate({ params: notifIdParams }),
+  tenantContext,
+  auditWrite("notification", "unread"),
+  async (req: Request, res: Response) => {
+    const { notificationId } = notifIdParams.parse(req.params);
+    const row = await markAsUnread(notificationId, req.organisationId!, req.user!.sub);
+    res.json(row);
+  },
+);
+
+router.post(
+  "/organisations/:orgId/notifications/:notificationId/archive",
+  validate({ params: notifIdParams }),
+  tenantContext,
+  auditWrite("notification", "archive"),
+  async (req: Request, res: Response) => {
+    const { notificationId } = notifIdParams.parse(req.params);
+    const row = await archiveNotification(notificationId, req.organisationId!, req.user!.sub);
+    res.json(row);
   },
 );
 

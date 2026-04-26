@@ -1,17 +1,22 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { createApp } from "../../server.js";
-import { getDatabase, closeDatabase, organisations, missionSequences, agents, users } from "@orchestrix/db";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import {
+  agents,
+  applyMigrations,
+  closeDatabase,
+  getDatabase,
+  getPgliteInstance,
+  missionSequences,
+  organisations,
+  users,
+} from "@orchestrix/db";
 import type { Express } from "express";
 
 const JWT_SECRET = "orchestrix-dev-secret-change-in-production";
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function authHeader(sub = "00000000-0000-4000-a000-000000000001") {
   const token = jwt.sign({ sub }, JWT_SECRET, { expiresIn: "1h" });
@@ -28,11 +33,9 @@ beforeAll(async () => {
   process.env.NODE_ENV = "test";
 
   const db = getDatabase();
-  const migrationsFolder = resolve(
-    __dirname,
-    "../../../../../packages/db/src/migrations",
-  );
-  await migrate(db as Parameters<typeof migrate>[0], { migrationsFolder });
+  const pg = getPgliteInstance();
+  if (!pg) throw new Error("Expected PGlite-backed db in tests");
+  await applyMigrations(pg);
 
   app = createApp();
 
@@ -652,5 +655,168 @@ describe("POST /api/v1/missions/:id/comments", () => {
       .send({ body: "Ghost comment" });
 
     expect(res.status).toBe(404);
+  });
+});
+
+describe("Collaborative comments (mentions/reactions/edit/delete)", () => {
+  async function createMissionAndComment() {
+    const m = await request(app)
+      .post(`/api/v1/organisations/${orgId}/missions`)
+      .set("Authorization", authHeader())
+      .send({ title: "Collab test" });
+    const c = await request(app)
+      .post(`/api/v1/missions/${m.body.id}/comments`)
+      .set("Authorization", authHeader())
+      .send({ body: "Initial body" });
+    return { missionId: m.body.id as string, commentId: c.body.id as string };
+  }
+
+  it("edits own comment and stores history", async () => {
+    const { missionId, commentId } = await createMissionAndComment();
+
+    const edit = await request(app)
+      .patch(`/api/v1/missions/${missionId}/comments/${commentId}`)
+      .set("Authorization", authHeader())
+      .send({ body: "Updated body" });
+
+    expect(edit.status).toBe(200);
+    expect(edit.body.body).toBe("Updated body");
+    expect(edit.body.editCount).toBe(1);
+    expect(edit.body.editedAt).toBeTruthy();
+
+    const history = await request(app)
+      .get(`/api/v1/missions/${missionId}/comments/${commentId}/history`)
+      .set("Authorization", authHeader());
+    expect(history.status).toBe(200);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0].previousBody).toBe("Initial body");
+  });
+
+  it("forbids editing another user's comment", async () => {
+    const { missionId, commentId } = await createMissionAndComment();
+
+    const res = await request(app)
+      .patch(`/api/v1/missions/${missionId}/comments/${commentId}`)
+      .set("Authorization", authHeader("00000000-0000-4000-a000-0000000000aa"))
+      .send({ body: "Hacked" });
+
+    expect(res.status).toBe(403);
+  });
+
+  it("soft-deletes own comment and hides body from list", async () => {
+    const { missionId, commentId } = await createMissionAndComment();
+
+    const del = await request(app)
+      .delete(`/api/v1/missions/${missionId}/comments/${commentId}`)
+      .set("Authorization", authHeader());
+    expect(del.status).toBe(204);
+
+    const list = await request(app)
+      .get(`/api/v1/missions/${missionId}/comments`)
+      .set("Authorization", authHeader());
+    expect(list.body.data).toHaveLength(0);
+
+    const withDeleted = await request(app)
+      .get(`/api/v1/missions/${missionId}/comments?includeDeleted=true`)
+      .set("Authorization", authHeader());
+    expect(withDeleted.body.data).toHaveLength(1);
+    expect(withDeleted.body.data[0].deletedAt).toBeTruthy();
+    expect(withDeleted.body.data[0].body).toBe("");
+  });
+
+  it("toggles reactions idempotently", async () => {
+    const { missionId, commentId } = await createMissionAndComment();
+
+    const add1 = await request(app)
+      .post(`/api/v1/missions/${missionId}/comments/${commentId}/reactions`)
+      .set("Authorization", authHeader())
+      .send({ emoji: "👍" });
+    expect(add1.status).toBe(201);
+    expect(add1.body.reactions["👍"].count).toBe(1);
+
+    const add2 = await request(app)
+      .post(`/api/v1/missions/${missionId}/comments/${commentId}/reactions`)
+      .set("Authorization", authHeader())
+      .send({ emoji: "👍" });
+    expect(add2.body.reactions["👍"].count).toBe(1);
+
+    const del = await request(app)
+      .delete(`/api/v1/missions/${missionId}/comments/${commentId}/reactions`)
+      .set("Authorization", authHeader())
+      .send({ emoji: "👍" });
+    expect(del.status).toBe(200);
+    expect(del.body.reactions["👍"]).toBeUndefined();
+  });
+
+  it("lists comments with aggregated reactions and reacted flag", async () => {
+    const { missionId, commentId } = await createMissionAndComment();
+
+    await request(app)
+      .post(`/api/v1/missions/${missionId}/comments/${commentId}/reactions`)
+      .set("Authorization", authHeader())
+      .send({ emoji: "🎉" });
+
+    const list = await request(app)
+      .get(`/api/v1/missions/${missionId}/comments`)
+      .set("Authorization", authHeader());
+
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(1);
+    const c = list.body.data[0];
+    expect(c.reactions["🎉"].count).toBe(1);
+    expect(c.reactions["🎉"].reacted).toBe(true);
+  });
+
+  it("parses @mentions and creates mention + notification", async () => {
+    // Ensure Agent A exists with a unique name our mention points to
+    const m = await request(app)
+      .post(`/api/v1/organisations/${orgId}/missions`)
+      .set("Authorization", authHeader())
+      .send({ title: "Mention test" });
+
+    const c = await request(app)
+      .post(`/api/v1/missions/${m.body.id}/comments`)
+      .set("Authorization", authHeader())
+      .send({ body: "Hello @agenta please review" });
+
+    expect(c.status).toBe(201);
+
+    const list = await request(app)
+      .get(`/api/v1/missions/${m.body.id}/comments`)
+      .set("Authorization", authHeader());
+    const comment = list.body.data[0];
+    expect(comment.mentions.length).toBeGreaterThanOrEqual(1);
+    expect(comment.mentions[0].agentId).toBe("00000000-0000-4000-a000-000000000010");
+  });
+
+  it("returns mentionable candidates for an org", async () => {
+    const res = await request(app)
+      .get(`/api/v1/organisations/${orgId}/mentionables?q=agent`)
+      .set("Authorization", authHeader());
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    const agentHit = res.body.data.find((m: { kind: string; name: string }) => m.kind === "agent");
+    expect(agentHit).toBeDefined();
+  });
+
+  it("validates parentId belongs to the same mission", async () => {
+    const m1 = await request(app)
+      .post(`/api/v1/organisations/${orgId}/missions`)
+      .set("Authorization", authHeader())
+      .send({ title: "Parent test 1" });
+    const m2 = await request(app)
+      .post(`/api/v1/organisations/${orgId}/missions`)
+      .set("Authorization", authHeader())
+      .send({ title: "Parent test 2" });
+    const c1 = await request(app)
+      .post(`/api/v1/missions/${m1.body.id}/comments`)
+      .set("Authorization", authHeader())
+      .send({ body: "Root" });
+
+    const crossReply = await request(app)
+      .post(`/api/v1/missions/${m2.body.id}/comments`)
+      .set("Authorization", authHeader())
+      .send({ body: "Nope", parentId: c1.body.id });
+    expect(crossReply.status).toBe(400);
   });
 });

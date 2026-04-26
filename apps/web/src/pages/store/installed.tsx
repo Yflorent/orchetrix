@@ -173,7 +173,7 @@ export function InstalledPage() {
                   <path d="M13 4l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Capacités installées</h1>
+              <h1 className="text-xl font-medium text-[var(--color-text-primary)] tracking-tight">Capacités installées</h1>
             </div>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1 ml-9">
               {installed.length} capacité{installed.length !== 1 ? "s" : ""} installée{installed.length !== 1 ? "s" : ""}

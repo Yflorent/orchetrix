@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, timestamp, text, boolean, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, timestamp, text, boolean, integer, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
 import { organisations } from './organisations';
 
 export const users = pgTable('users', {
@@ -10,6 +10,8 @@ export const users = pgTable('users', {
   ssoProvider: varchar('sso_provider', { length: 50 }),
   ssoExternalId: varchar('sso_external_id', { length: 255 }),
   emailVerified: boolean('email_verified').notNull().default(false),
+  failedLoginAttempts: integer('failed_login_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

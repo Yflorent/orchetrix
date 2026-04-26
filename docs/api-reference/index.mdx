@@ -1,0 +1,264 @@
+# Reference API
+
+L'API Orchestrix est une API REST JSON accessible sur `http://localhost:3001/api/v1`.
+
+## Authentification
+
+Toutes les routes (sauf `/auth/register` et `/auth/login`) necessitent un token JWT dans le header `Authorization`.
+
+```
+Authorization: Bearer <access_token>
+```
+
+### Obtenir un Token
+
+```bash
+POST /api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "password"
+}
+```
+
+**Reponse :**
+```json
+{
+  "accessToken": "eyJhbG...",
+  "refreshToken": "uuid-v4",
+  "user": { "id": "uuid", "email": "user@example.com", "name": "User" }
+}
+```
+
+### Rafraichir un Token
+
+```bash
+POST /api/v1/auth/refresh
+{ "refreshToken": "uuid-v4" }
+```
+
+### Deconnexion
+
+```bash
+POST /api/v1/auth/logout
+Authorization: Bearer <token>
+{ "refreshToken": "uuid-v4" }
+```
+
+## Rate Limiting
+
+- **Authentification** : 10 requetes / 15 minutes
+- **API generale** : 100 requetes / minute
+
+Les headers `RateLimit-*` (draft-7) sont inclus dans chaque reponse.
+
+---
+
+## Endpoints
+
+### Auth
+
+| Methode | Route                  | Description              |
+| ------- | ---------------------- | ------------------------ |
+| POST    | `/auth/register`       | Creer un compte          |
+| POST    | `/auth/login`          | Se connecter             |
+| POST    | `/auth/refresh`        | Rafraichir le token      |
+| POST    | `/auth/logout`         | Se deconnecter           |
+
+### Organisations
+
+| Methode | Route                              | Description                   |
+| ------- | ---------------------------------- | ----------------------------- |
+| GET     | `/organisations`                   | Lister les organisations      |
+| POST    | `/organisations`                   | Creer une organisation        |
+| GET     | `/organisations/:id`               | Detail d'une organisation     |
+| PATCH   | `/organisations/:id`               | Modifier une organisation     |
+| DELETE  | `/organisations/:id`               | Supprimer une organisation    |
+
+### Agents
+
+| Methode | Route                                    | Description                |
+| ------- | ---------------------------------------- | -------------------------- |
+| GET     | `/organisations/:orgId/agents`           | Lister les agents          |
+| POST    | `/organisations/:orgId/agents`           | Creer un agent             |
+| GET     | `/agents/:id`                            | Detail d'un agent          |
+| PATCH   | `/agents/:id`                            | Modifier un agent          |
+| DELETE  | `/agents/:id`                            | Supprimer un agent         |
+
+### Missions
+
+| Methode | Route                              | Description                  |
+| ------- | ---------------------------------- | ---------------------------- |
+| GET     | `/missions`                        | Lister les missions          |
+| POST    | `/missions`                        | Creer une mission            |
+| GET     | `/missions/:id`                    | Detail d'une mission         |
+| PATCH   | `/missions/:id`                    | Modifier une mission         |
+| DELETE  | `/missions/:id`                    | Supprimer une mission        |
+| POST    | `/missions/:id/checkout`           | Reserver une mission         |
+| POST    | `/missions/:id/comments`           | Ajouter un commentaire       |
+| GET     | `/missions/:id/comments`           | Lister les commentaires      |
+
+### Pulses
+
+| Methode | Route                    | Description                    |
+| ------- | ------------------------ | ------------------------------ |
+| GET     | `/pulses`                | Lister les pulses              |
+| POST    | `/pulses/trigger`        | Declencher un pulse            |
+| GET     | `/pulses/:id`            | Detail d'un pulse              |
+
+### Analytics & Metriques
+
+| Methode | Route                    | Description                          |
+| ------- | ------------------------ | ------------------------------------ |
+| GET     | `/analytics`             | Donnees analytiques                  |
+| GET     | `/metrics`               | Metriques systeme                    |
+| GET     | `/reports`               | Generer un rapport                   |
+
+### Notifications
+
+| Methode | Route                           | Description                    |
+| ------- | ------------------------------- | ------------------------------ |
+| GET     | `/notifications`                | Lister les notifications       |
+| PATCH   | `/notifications/:id`            | Marquer comme lue              |
+| POST    | `/email/send`                   | Envoyer un email               |
+
+### Alertes
+
+| Methode | Route                    | Description                    |
+| ------- | ------------------------ | ------------------------------ |
+| GET     | `/alerts`                | Lister les alertes             |
+| POST    | `/alerts`                | Creer une alerte               |
+| PATCH   | `/alerts/:id`            | Modifier une alerte            |
+
+### Budgets
+
+| Methode | Route                    | Description                    |
+| ------- | ------------------------ | ------------------------------ |
+| GET     | `/budgets`               | Lister les budgets             |
+| POST    | `/budgets`               | Definir un budget              |
+| PATCH   | `/budgets/:id`           | Modifier un budget             |
+
+### Gouvernance
+
+| Methode | Route                           | Description                    |
+| ------- | ------------------------------- | ------------------------------ |
+| GET     | `/audit-logs`                   | Consulter les logs d'audit     |
+| POST    | `/approvals`                    | Creer une approbation          |
+| GET     | `/approvals/:id`                | Detail d'une approbation       |
+| PATCH   | `/approvals/:id`                | Voter sur une approbation      |
+| GET     | `/rbac/policies`                | Lister les politiques RBAC     |
+| POST    | `/rbac/policies`                | Creer une politique            |
+
+### SSO
+
+| Methode | Route                           | Description                    |
+| ------- | ------------------------------- | ------------------------------ |
+| GET     | `/sso/providers`                | Lister les providers SSO       |
+| POST    | `/sso/providers`                | Configurer un provider         |
+| GET     | `/sso/callback/:provider`       | Callback OAuth/SAML            |
+
+### Secrets
+
+| Methode | Route                    | Description                    |
+| ------- | ------------------------ | ------------------------------ |
+| GET     | `/secrets`               | Lister les secrets             |
+| POST    | `/secrets`               | Creer un secret                |
+| DELETE  | `/secrets/:id`           | Supprimer un secret            |
+
+### Knowledge Base
+
+| Methode | Route                              | Description                     |
+| ------- | ---------------------------------- | ------------------------------- |
+| GET     | `/knowledge`                       | Rechercher dans la base         |
+| POST    | `/knowledge`                       | Ajouter un document             |
+| GET     | `/knowledge/:id`                   | Detail d'un document            |
+| DELETE  | `/knowledge/:id`                   | Supprimer un document           |
+
+### Capacites & Marketplace
+
+| Methode | Route                              | Description                     |
+| ------- | ---------------------------------- | ------------------------------- |
+| GET     | `/capacites`                       | Lister les capacites            |
+| POST    | `/capacites`                       | Creer une capacite              |
+| GET     | `/marketplace`                     | Parcourir le marketplace        |
+| POST    | `/marketplace/install`             | Installer un plugin             |
+
+### Collaboration
+
+| Methode | Route                    | Description                           |
+| ------- | ------------------------ | ------------------------------------- |
+| POST    | `/collab/sessions`       | Creer une session collaborative       |
+| GET     | `/context-sharing`       | Partage de contexte inter-agents      |
+
+### Integrations
+
+| Methode | Route                              | Description                     |
+| ------- | ---------------------------------- | ------------------------------- |
+| GET     | `/integrations`                    | Lister les integrations         |
+| POST    | `/integrations`                    | Configurer une integration      |
+| DELETE  | `/integrations/:id`                | Supprimer une integration       |
+
+### Sandboxes & Replay
+
+| Methode | Route                    | Description                    |
+| ------- | ------------------------ | ------------------------------ |
+| POST    | `/sandboxes`             | Creer un sandbox               |
+| GET     | `/sandboxes/:id`         | Detail d'un sandbox            |
+| POST    | `/replay/:runId`         | Rejouer une execution          |
+
+### Workflow
+
+| Methode | Route                    | Description                    |
+| ------- | ------------------------ | ------------------------------ |
+| GET     | `/workflows`             | Lister les workflows           |
+| POST    | `/workflows`             | Creer un workflow              |
+
+---
+
+## Codes d'Erreur
+
+| Code | Signification                              |
+| ---- | ------------------------------------------ |
+| 400  | Requete invalide (validation echouee)      |
+| 401  | Non authentifie                             |
+| 403  | Acces refuse (permissions insuffisantes)   |
+| 404  | Ressource introuvable                      |
+| 409  | Conflit (ex: checkout deja pris)           |
+| 429  | Rate limit depasse                         |
+| 500  | Erreur interne du serveur                  |
+
+## Format des Erreurs
+
+```json
+{
+  "status": 400,
+  "code": "VALIDATION_ERROR",
+  "message": "Description lisible de l'erreur",
+  "details": {}
+}
+```
+
+## Temps Reel (WebSocket)
+
+Orchestrix utilise **Socket.io** pour les mises a jour en temps reel :
+
+```javascript
+import { io } from "socket.io-client";
+
+const socket = io("http://localhost:3001", {
+  auth: { token: "votre-access-token" }
+});
+
+socket.on("mission:updated", (data) => {
+  console.log("Mission mise a jour:", data);
+});
+
+socket.on("pulse:started", (data) => {
+  console.log("Pulse demarre:", data);
+});
+
+socket.on("notification", (data) => {
+  console.log("Notification:", data);
+});
+```

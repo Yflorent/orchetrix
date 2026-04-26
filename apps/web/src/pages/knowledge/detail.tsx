@@ -7,22 +7,13 @@ import {
   TooltipProvider,
 } from "@orchestrix/ui";
 import { pageTransition } from "@orchestrix/ui";
+import { formatDateTime } from "@orchestrix/shared";
 import { useKnowledgeDetail } from "./use-knowledge.js";
 import {
   STATUS_LABELS,
   STATUS_COLORS,
   SOURCE_TYPE_LABELS,
-} from "./mock-data.js";
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
-}
+} from "./types.js";
 
 export function KnowledgeDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -69,7 +60,7 @@ export function KnowledgeDetailPage() {
         {/* Title & meta */}
         <div className="mb-6">
           <div className="flex items-start justify-between gap-4">
-            <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">{doc.title}</h1>
+            <h1 className="text-xl font-medium text-[var(--color-text-primary)] tracking-tight">{doc.title}</h1>
             <div className="flex items-center gap-2 flex-shrink-0">
               <Button variant="secondary" size="sm">
                 Modifier
@@ -92,7 +83,7 @@ export function KnowledgeDetailPage() {
             )}
             <span className="text-xs text-[var(--color-text-tertiary)]">·</span>
             <span className="text-xs text-[var(--color-text-tertiary)]">
-              {doc.createdByAgent?.name ?? "Utilisateur"} · {formatDate(doc.createdAt)}
+              {doc.createdByAgent?.name ?? "Utilisateur"} · {formatDateTime(doc.createdAt)}
             </span>
           </div>
 
@@ -161,12 +152,12 @@ export function KnowledgeDetailPage() {
                 {doc.indexedAt && (
                   <div className="flex justify-between">
                     <dt className="text-[var(--color-text-tertiary)]">Indexé le</dt>
-                    <dd className="text-[var(--color-text-primary)]">{formatDate(doc.indexedAt)}</dd>
+                    <dd className="text-[var(--color-text-primary)]">{formatDateTime(doc.indexedAt)}</dd>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <dt className="text-[var(--color-text-tertiary)]">Modifié le</dt>
-                  <dd className="text-[var(--color-text-primary)]">{formatDate(doc.updatedAt)}</dd>
+                  <dd className="text-[var(--color-text-primary)]">{formatDateTime(doc.updatedAt)}</dd>
                 </div>
               </dl>
             </CardContent>
@@ -215,7 +206,7 @@ export function KnowledgeDetailPage() {
                 href={doc.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-primary-600 hover:text-primary-700 break-all"
+                className="text-sm text-[var(--color-border-focus)] hover:text-[var(--color-border-focus)] break-all"
               >
                 {doc.sourceUrl}
               </a>

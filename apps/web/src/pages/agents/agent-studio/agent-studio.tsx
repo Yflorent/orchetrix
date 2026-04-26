@@ -25,11 +25,12 @@ import { NodePalette } from "./node-palette.js";
 import { PropertiesPanel } from "./properties-panel.js";
 import { PreviewPanel } from "./preview-panel.js";
 import {
-  MOCK_WORKFLOW_TEMPLATES,
   type WorkflowNodeType,
   type WorkflowNodeData,
   type WorkflowEdgeData,
+  type WorkflowTemplate,
 } from "./types.js";
+import { useWorkflowTemplates } from "./use-workflow-templates.js";
 
 const nodeTypes: NodeTypes = { workflowNode: WorkflowNode as NodeTypes[string] };
 const edgeTypes: EdgeTypes = { workflowEdge: WorkflowEdge as EdgeTypes[string] };
@@ -84,15 +85,21 @@ function makeNodeData(type: WorkflowNodeType, overrides?: Partial<WorkflowNodeDa
 function StudioToolbar({
   workflowName,
   onNameChange,
+  onSave,
+  saving,
   onExportJson,
   onClear,
   nodeCount,
+  activeTemplateId,
 }: {
   workflowName: string;
   onNameChange: (name: string) => void;
+  onSave: () => void;
+  saving: boolean;
   onExportJson: () => void;
   onClear: () => void;
   nodeCount: number;
+  activeTemplateId: string | null;
 }) {
   return (
     <div className="h-12 border-b border-[var(--color-border)] bg-[var(--color-bg-primary)] flex items-center justify-between px-4">
@@ -123,6 +130,13 @@ function StudioToolbar({
           Effacer
         </button>
         <button
+          onClick={onSave}
+          disabled={saving || nodeCount === 0}
+          className="px-2.5 py-1.5 text-[11px] font-medium bg-emerald-600 text-white rounded-lg hover:opacity-90 transition-colors disabled:opacity-50"
+        >
+          {saving ? "Sauvegarde..." : activeTemplateId ? "Mettre a jour" : "Sauvegarder"}
+        </button>
+        <button
           onClick={onExportJson}
           className="px-2.5 py-1.5 text-[11px] font-medium bg-[var(--color-border-focus)] text-white rounded-lg hover:opacity-90 transition-colors"
         >
@@ -140,10 +154,13 @@ type AnyEdge = Edge<any>;
 
 function StudioInner() {
   const [workflowName, setWorkflowName] = useState("Nouveau Workflow");
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [paletteCollapsed, setPaletteCollapsed] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
+
+  const { templates, isLoading: templatesLoading, create, update, runTemplate, getRun } = useWorkflowTemplates();
 
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<AnyEdge>([]);
@@ -223,7 +240,7 @@ function StudioInner() {
 
   const loadTemplate = useCallback(
     (templateId: string) => {
-      const template = MOCK_WORKFLOW_TEMPLATES.find((t) => t.id === templateId);
+      const template = templates.find((t) => t.id === templateId);
       if (!template) return;
 
       const newNodes = template.nodes.map((n) => ({
@@ -247,10 +264,51 @@ function StudioInner() {
       setNodes(newNodes);
       setEdges(newEdges);
       setWorkflowName(template.name);
+      setActiveTemplateId(template.id);
       setSelectedNodeId(null);
     },
-    [setNodes, setEdges],
+    [templates, setNodes, setEdges],
   );
+
+  const saveWorkflow = useCallback(() => {
+    const graphNodes = nodes.map((n) => {
+      const d = n.data as WorkflowNodeData;
+      return {
+        id: n.id,
+        type: d.nodeType,
+        position: n.position,
+        data: { label: d.label, description: d.description, nodeType: d.nodeType, config: d.config },
+      };
+    });
+    const graphEdges = edges.map((e) => ({
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      data: e.data,
+    }));
+
+    if (activeTemplateId) {
+      update.mutate({
+        id: activeTemplateId,
+        name: workflowName,
+        nodes: graphNodes as WorkflowTemplate["nodes"],
+        edges: graphEdges as WorkflowTemplate["edges"],
+      });
+    } else {
+      create.mutate(
+        {
+          name: workflowName,
+          description: "",
+          icon: "workflow",
+          nodes: graphNodes as WorkflowTemplate["nodes"],
+          edges: graphEdges as WorkflowTemplate["edges"],
+        },
+        {
+          onSuccess: (row) => setActiveTemplateId(row.id),
+        },
+      );
+    }
+  }, [activeTemplateId, workflowName, nodes, edges, create, update]);
 
   const updateNode = useCallback(
     (nodeId: string, dataPatch: Partial<WorkflowNodeData>) => {
@@ -278,6 +336,8 @@ function StudioInner() {
     setNodes([]);
     setEdges([]);
     setSelectedNodeId(null);
+    setActiveTemplateId(null);
+    setWorkflowName("Nouveau Workflow");
   }, [setNodes, setEdges]);
 
   const exportJson = useCallback(() => {
@@ -346,15 +406,20 @@ function StudioInner() {
       <StudioToolbar
         workflowName={workflowName}
         onNameChange={setWorkflowName}
+        onSave={saveWorkflow}
+        saving={create.isPending || update.isPending}
         onExportJson={exportJson}
         onClear={clearCanvas}
         nodeCount={nodes.length}
+        activeTemplateId={activeTemplateId}
       />
 
       <div className="flex-1 flex overflow-hidden">
         <NodePalette
           onAddNode={addNode}
           onLoadTemplate={loadTemplate}
+          templates={templates}
+          templatesLoading={templatesLoading}
           collapsed={paletteCollapsed}
           onToggle={() => setPaletteCollapsed((v) => !v)}
         />
@@ -422,6 +487,9 @@ function StudioInner() {
               nodes={nodes as Node<WorkflowNodeData>[]}
               edges={edges as Edge<WorkflowEdgeData>[]}
               onSimulationStateChange={onSimulationStateChange}
+              templateId={activeTemplateId}
+              runTemplate={(id) => runTemplate.mutateAsync(id)}
+              getRun={getRun}
             />
           )}
         </div>

@@ -5,6 +5,7 @@ import { getEnv } from "../config/index.js";
 import { logger } from "../utils/logger.js";
 import type { JwtPayload } from "../middleware/auth.js";
 import { initCollabNamespace } from "./collab-namespace.js";
+import { initMeshNamespace } from "./mesh-namespace.js";
 
 interface SocketData {
   userId: string;
@@ -48,15 +49,70 @@ export interface CommentReactionPayload extends CommentEventPayload {
   action: "add" | "remove";
 }
 
+export interface BudgetUpdatePayload {
+  orgId: string;
+  spentCents: number;
+  monthlyCents: number;
+  percentUsed: number;
+  period: string;
+}
+
+export interface BudgetAlertPayload {
+  orgId: string;
+  level: "warning" | "critical";
+  percentUsed: number;
+  message: string;
+  agentId?: string;
+  agentName?: string;
+}
+
+export interface PulseUpdatePayload {
+  pulseId: string;
+  agentId: string;
+  organisationId: string;
+  missionId: string | null;
+  status: string;
+  finishedAt: string | null;
+}
+
+export interface MissionUpdatePayload {
+  missionId: string;
+  organisationId: string;
+  status?: string;
+  assigneeAgentId?: string | null;
+}
+
+export interface AgentUpdatePayload {
+  agentId: string;
+  organisationId: string;
+  status: string;
+  lastPulseAt?: string | null;
+}
+
+export interface PulseLogChunkPayload {
+  pulseId: string;
+  stream: "stdout" | "stderr";
+  chunk: string;
+  at: string;
+}
+
 export interface ServerToClientEvents {
   "notification:new": (payload: NotificationPayload) => void;
   "notification:read": (payload: { id: string; readAt: string }) => void;
+  "notification:unread": (payload: { id: string }) => void;
+  "notification:archived": (payload: { id: string; archivedAt: string }) => void;
   "notification:all_read": (payload: { readAt: string }) => void;
   "notification:unread_count": (payload: { count: number }) => void;
   "comment:new": (payload: CommentNewPayload) => void;
   "comment:update": (payload: CommentUpdatePayload) => void;
   "comment:delete": (payload: CommentEventPayload) => void;
   "comment:reaction": (payload: CommentReactionPayload) => void;
+  "budget:updated": (payload: BudgetUpdatePayload) => void;
+  "budget:alert": (payload: BudgetAlertPayload) => void;
+  "pulse:updated": (payload: PulseUpdatePayload) => void;
+  "pulse:log:chunk": (payload: PulseLogChunkPayload) => void;
+  "mission:updated": (payload: MissionUpdatePayload) => void;
+  "agent:updated": (payload: AgentUpdatePayload) => void;
 }
 
 export interface ClientToServerEvents {
@@ -117,6 +173,13 @@ export function initSocketServer(httpServer: HttpServer): IoServer {
         credentials: true,
       },
       serveClient: false,
+      // Replay missed events for short disconnects (tab switch, flaky wifi).
+      // skipMiddlewares so the auth handshake isn't re-run for a session
+      // that was already authenticated.
+      connectionStateRecovery: {
+        maxDisconnectionDuration: 2 * 60 * 1000,
+        skipMiddlewares: true,
+      },
     },
   );
 
@@ -125,6 +188,10 @@ export function initSocketServer(httpServer: HttpServer): IoServer {
   const collabNsp = io.of("/collab");
   collabNsp.use(authenticateSocket);
   initCollabNamespace(io);
+
+  const meshNsp = io.of("/mesh");
+  meshNsp.use(authenticateSocket);
+  initMeshNamespace(io);
 
   io.on("connection", (socket) => {
     const { userId, organisationId } = socket.data;
@@ -168,6 +235,16 @@ export function emitReadToUser(userId: string, id: string): void {
   io.to(userRoom(userId)).emit("notification:read", { id, readAt: new Date().toISOString() });
 }
 
+export function emitUnreadToUser(userId: string, id: string): void {
+  if (!io) return;
+  io.to(userRoom(userId)).emit("notification:unread", { id });
+}
+
+export function emitArchivedToUser(userId: string, id: string): void {
+  if (!io) return;
+  io.to(userRoom(userId)).emit("notification:archived", { id, archivedAt: new Date().toISOString() });
+}
+
 export function emitAllReadToUser(userId: string): void {
   if (!io) return;
   io.to(userRoom(userId)).emit("notification:all_read", { readAt: new Date().toISOString() });
@@ -196,6 +273,39 @@ export function emitCommentDelete(missionId: string, payload: CommentEventPayloa
 export function emitCommentReaction(missionId: string, payload: CommentReactionPayload): void {
   if (!io) return;
   io.to(missionRoom(missionId)).emit("comment:reaction", payload);
+}
+
+export function emitBudgetUpdate(orgId: string, payload: BudgetUpdatePayload): void {
+  if (!io) return;
+  io.to(orgRoom(orgId)).emit("budget:updated", payload);
+}
+
+export function emitBudgetAlert(orgId: string, payload: BudgetAlertPayload): void {
+  if (!io) return;
+  io.to(orgRoom(orgId)).emit("budget:alert", payload);
+}
+
+export function emitPulseUpdate(orgId: string, payload: PulseUpdatePayload): void {
+  if (!io) return;
+  io.to(orgRoom(orgId)).emit("pulse:updated", payload);
+}
+
+export function emitMissionUpdate(orgId: string, payload: MissionUpdatePayload): void {
+  if (!io) return;
+  io.to(orgRoom(orgId)).emit("mission:updated", payload);
+  if (payload.missionId) {
+    io.to(missionRoom(payload.missionId)).emit("mission:updated", payload);
+  }
+}
+
+export function emitAgentUpdate(orgId: string, payload: AgentUpdatePayload): void {
+  if (!io) return;
+  io.to(orgRoom(orgId)).emit("agent:updated", payload);
+}
+
+export function emitPulseLogChunk(orgId: string, payload: PulseLogChunkPayload): void {
+  if (!io) return;
+  io.to(orgRoom(orgId)).emit("pulse:log:chunk", payload);
 }
 
 export async function closeSocketServer(): Promise<void> {

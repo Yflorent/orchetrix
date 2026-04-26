@@ -10,17 +10,23 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\""
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\"",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "type": "module",
   "pnpm": {
     "onlyBuiltDependencies": [
       "bcrypt",
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "@tiptap/core": "3.22.4"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
+    "@playwright/test": "^1.59.1",
     "@types/node": "^22.15.0",
     "eslint": "^9.25.0",
     "eslint-config-prettier": "^10.1.0",

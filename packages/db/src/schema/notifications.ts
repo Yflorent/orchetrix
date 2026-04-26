@@ -25,6 +25,7 @@ export const notifications = pgTable('notifications', {
   body: text('body'),
   data: jsonb('data').default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
   channelsSent: jsonb('channels_sent').default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

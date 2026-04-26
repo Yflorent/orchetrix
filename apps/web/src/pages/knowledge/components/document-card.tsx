@@ -1,12 +1,13 @@
 import { motion } from "framer-motion";
 import { Card, CardContent, Tooltip, TooltipTrigger, TooltipContent } from "@orchestrix/ui";
 import { cardHover } from "@orchestrix/ui";
+import { formatDate } from "@orchestrix/shared";
 import {
   STATUS_LABELS,
   STATUS_COLORS,
   SOURCE_TYPE_LABELS,
   type KnowledgeDocumentItem,
-} from "../mock-data.js";
+} from "../types.js";
 
 interface DocumentCardProps {
   doc: KnowledgeDocumentItem;
@@ -43,17 +44,13 @@ function SourceTypeIcon({ type }: { type: string }) {
   return icons[type] ?? null;
 }
 
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(iso));
-}
-
 export function DocumentCard({ doc, selected, focused, onSelect, onClick }: DocumentCardProps) {
   return (
     <motion.div {...cardHover}>
       <Card
         className={`cursor-pointer transition-all ${
           focused ? "ring-2 ring-primary-500" : ""
-        } ${selected ? "bg-primary-50 border-primary-300" : ""}`}
+        } ${selected ? "bg-[var(--color-info-bg)] border-primary-300" : ""}`}
         onClick={() => onClick(doc.id)}
       >
         <CardContent className="p-4">

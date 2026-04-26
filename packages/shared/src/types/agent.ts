@@ -25,6 +25,10 @@ export interface Agent {
     enabled: boolean;
     intervalSec: number;
     maxConcurrentRuns: number;
+    /** When true, a pulse is auto-triggered whenever a mission is assigned
+     * to this agent (via create or update). Defaults to false to avoid
+     * surprise API costs. */
+    autoTriggerOnAssign?: boolean;
   };
   capabilitiesSummary: string | null;
   lastPulseAt: string | null;

@@ -1,17 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { createApp } from "../../server.js";
-import { getDatabase, closeDatabase, organisations } from "@orchestrix/db";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import {
+  applyMigrations,
+  closeDatabase,
+  getDatabase,
+  getPgliteInstance,
+  organisations,
+  users,
+} from "@orchestrix/db";
 import type { Express } from "express";
 
 const JWT_SECRET = "orchestrix-dev-secret-change-in-production";
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const USER_ID = "00000000-0000-4000-a000-000000000001";
 
 function authHeader(sub = USER_ID) {
@@ -29,11 +32,9 @@ beforeAll(async () => {
   process.env.NODE_ENV = "test";
 
   const db = getDatabase();
-  const migrationsFolder = resolve(
-    __dirname,
-    "../../../../../packages/db/src/migrations",
-  );
-  await migrate(db as Parameters<typeof migrate>[0], { migrationsFolder });
+  const pg = getPgliteInstance();
+  if (!pg) throw new Error("Expected PGlite-backed db in tests");
+  await applyMigrations(pg);
 
   app = createApp();
 
@@ -47,6 +48,13 @@ beforeAll(async () => {
     })
     .returning();
   orgId = org!.id;
+
+  // FK recipient_user_id → users(id) requires the JWT sub to exist as a user.
+  await db.insert(users).values({
+    id: USER_ID,
+    email: "notif-test@example.com",
+    name: "Notif Test",
+  });
 }, 30_000);
 
 afterAll(async () => {

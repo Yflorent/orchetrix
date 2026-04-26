@@ -6,6 +6,7 @@ import { MissionDependencyGraph, type GraphMission } from "@orchestrix/ui/missio
 import { fadeIn } from "@orchestrix/ui";
 import type { MissionStatus } from "@orchestrix/shared";
 import { apiFetch } from "../../lib/api.js";
+import { useCurrentOrgId } from "../../lib/org-context.js";
 
 interface WorkflowResponse {
   agents: { id: string; name: string; icon: string | null }[];
@@ -21,11 +22,12 @@ interface WorkflowResponse {
 }
 
 function useGraphMissions() {
+  const orgId = useCurrentOrgId();
   return useQuery({
-    queryKey: ["dependency-graph"],
+    queryKey: ["dependency-graph", orgId],
     queryFn: async (): Promise<GraphMission[]> => {
       const workflow = await apiFetch<WorkflowResponse>(
-        "/api/v1/organisations/default/workflow",
+        `/api/v1/organisations/${orgId}/workflow`,
       );
       const agentMap = new Map(
         workflow.agents.map((a) => [a.id, { id: a.id, name: a.name, icon: a.icon }]),

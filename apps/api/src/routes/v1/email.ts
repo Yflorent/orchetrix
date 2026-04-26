@@ -8,9 +8,10 @@ import {
   getDatabase,
 } from "@orchestrix/db";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
 import { ApiError } from "../../errors/index.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import {
   getDigestPreference,
   listUserUnsubscribes,
@@ -24,6 +25,7 @@ import {
 import { verifyUnsubscribeToken } from "../../email/unsubscribe.js";
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 const orgParams = z.object({ orgId: z.string().uuid() });
 
@@ -56,6 +58,7 @@ router.put(
   authenticate,
   validate({ params: orgParams, body: digestPreferenceBody }),
   tenantContext,
+  auditWrite("email_digest", "upsert"),
   async (req: Request, res: Response) => {
     const body = digestPreferenceBody.parse(req.body);
     const row = await upsertDigestPreference({
@@ -118,6 +121,7 @@ router.delete(
   "/email/unsubscribes",
   authenticate,
   validate({ body: deleteUnsubscribeBody }),
+  auditWrite("email_unsubscribe"),
   async (req: Request, res: Response) => {
     const body = deleteUnsubscribeBody.parse(req.body);
     const db = getDatabase();
@@ -147,6 +151,7 @@ router.get(
 router.post(
   "/email/unsubscribe/:token",
   validate({ params: tokenParams }),
+  auditWrite("email_unsubscribe", "unsubscribe"),
   async (req: Request, res: Response) => {
     const { token } = tokenParams.parse(req.params);
     const payload = verifyUnsubscribeToken(token);
@@ -166,6 +171,7 @@ router.post(
 router.post(
   "/email/one-click-unsubscribe/:token",
   validate({ params: tokenParams }),
+  auditWrite("email_unsubscribe", "unsubscribe"),
   async (req: Request, res: Response) => {
     const { token } = tokenParams.parse(req.params);
     const payload = verifyUnsubscribeToken(token);

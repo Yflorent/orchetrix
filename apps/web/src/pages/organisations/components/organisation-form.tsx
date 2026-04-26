@@ -12,6 +12,8 @@ export interface OrganisationFormData {
   name: string;
   slug: string;
   template: string;
+  workspacePath?: string;
+  repoUrl?: string;
 }
 
 function toSlug(value: string): string {
@@ -32,6 +34,8 @@ export function OrganisationForm({
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [workspacePath, setWorkspacePath] = useState("");
+  const [repoUrl, setRepoUrl] = useState("");
 
   const handleNameChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,9 +60,16 @@ export function OrganisationForm({
     (e: React.FormEvent) => {
       e.preventDefault();
       if (!name.trim() || !slug.trim()) return;
-      onSubmit({ name: name.trim(), slug: slug.trim(), template: templateId });
+      const data: OrganisationFormData = {
+        name: name.trim(),
+        slug: slug.trim(),
+        template: templateId,
+      };
+      if (workspacePath.trim()) data.workspacePath = workspacePath.trim();
+      if (repoUrl.trim()) data.repoUrl = repoUrl.trim();
+      onSubmit(data);
     },
-    [name, slug, templateId, onSubmit],
+    [name, slug, templateId, workspacePath, repoUrl, onSubmit],
   );
 
   const isValid = !disabled && name.trim().length > 0 && slug.trim().length > 0;
@@ -117,6 +128,50 @@ export function OrganisationForm({
             className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)] disabled:opacity-50"
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="org-workspace-path"
+          className="text-sm font-medium text-[var(--color-text-primary)]"
+        >
+          Dossier local{" "}
+          <span className="text-[var(--color-text-tertiary)] font-normal">(optionnel)</span>
+        </label>
+        <input
+          id="org-workspace-path"
+          type="text"
+          value={workspacePath}
+          onChange={(e) => setWorkspacePath(e.target.value)}
+          placeholder="/chemin/vers/le/projet"
+          disabled={disabled}
+          className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)] disabled:opacity-50"
+        />
+        <p className="text-xs text-[var(--color-text-tertiary)]">
+          Chemin vers le dossier de travail local des agents.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="org-repo-url"
+          className="text-sm font-medium text-[var(--color-text-primary)]"
+        >
+          Depot GitHub{" "}
+          <span className="text-[var(--color-text-tertiary)] font-normal">(optionnel)</span>
+        </label>
+        <input
+          id="org-repo-url"
+          type="url"
+          value={repoUrl}
+          onChange={(e) => setRepoUrl(e.target.value)}
+          placeholder="https://github.com/org/repo"
+          disabled={disabled}
+          className="flex h-10 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono shadow-xs transition-colors placeholder:text-[var(--color-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)] hover:border-[var(--color-border-hover)] disabled:opacity-50"
+        />
+        <p className="text-xs text-[var(--color-text-tertiary)]">
+          URL du depot distant pour le workspace.
+        </p>
       </div>
 
       <motion.button

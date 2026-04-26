@@ -1,0 +1,125 @@
+# Guide de Demarrage Rapide
+
+Bienvenue sur **Orchestrix**, la plateforme visuelle de gestion et d'orchestration d'agents IA.
+
+## Prerequis
+
+- **Node.js** >= 20
+- **pnpm** >= 10.33
+- **PostgreSQL 17** (optionnel, PGlite par defaut)
+
+## Installation
+
+```bash
+# Cloner le depot
+git clone https://github.com/votre-org/orchestrix.git
+cd orchestrix
+
+# Installer les dependances
+pnpm install
+
+# Lancer en developpement
+pnpm dev
+```
+
+L'application sera accessible sur :
+
+| Service  | URL                     |
+| -------- | ----------------------- |
+| Frontend | http://localhost:3000    |
+| API      | http://localhost:3001    |
+
+## Configuration
+
+Creez un fichier `.env` a la racine du projet `apps/api/` :
+
+```bash
+# Base de donnees (PGlite par defaut, aucune config requise)
+DATABASE_MODE=pglite
+
+# Pour PostgreSQL
+# DATABASE_MODE=postgres
+# DATABASE_URL=postgresql://user:password@localhost:5432/orchestrix
+
+# Authentification
+JWT_SECRET=votre-secret-de-minimum-32-caracteres
+
+# CORS
+CORS_ORIGINS=http://localhost:3000
+```
+
+Consultez le fichier `apps/api/src/config/env.ts` pour la liste complete des variables d'environnement.
+
+## Premiers Pas
+
+### 1. Creer un compte
+
+```bash
+curl -X POST http://localhost:3001/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@example.com",
+    "password": "motdepasse123",
+    "name": "Admin"
+  }'
+```
+
+### 2. Se connecter
+
+```bash
+curl -X POST http://localhost:3001/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@example.com",
+    "password": "motdepasse123"
+  }'
+```
+
+La reponse contient un `accessToken` (JWT, 15 min) et un `refreshToken` (UUID, 7 jours).
+
+### 3. Creer une organisation
+
+Utilisez l'interface web ou l'API pour creer votre premiere organisation avec un template :
+
+- **Startup** : 3-5 agents pre-configures
+- **Agence** : 8-12 agents
+- **Enterprise** : 15-30+ agents
+
+### 4. Ajouter des agents
+
+Depuis l'organigramme interactif, ajoutez des agents avec leurs roles :
+
+- **CEO** : pilotage strategique
+- **CTO** : architecture technique
+- **Director** : coordination d'equipe
+- **Manager** : gestion operationnelle
+- **IC** : execution des missions
+
+### 5. Creer des missions
+
+Utilisez le tableau Kanban pour creer et suivre vos missions :
+
+1. Ouvrez le **Dashboard**
+2. Cliquez sur **Nouvelle Mission**
+3. Assignez un agent et une priorite
+4. Suivez l'avancement en temps reel
+
+## Structure du Projet
+
+```
+orchestrix/
+  apps/
+    api/          # Backend Express + TypeScript
+    web/          # Frontend React + Vite
+  packages/
+    db/           # Schema Drizzle ORM
+    shared/       # Types et utilitaires partages
+    ui/           # Composants UI reutilisables
+  docs/           # Documentation
+```
+
+## Prochaines Etapes
+
+- [Tutoriel : Gestion des Missions](../tutorials/missions.mdx)
+- [Tutoriel : Organisation et Agents](../tutorials/organisations.mdx)
+- [Reference API](../api-reference/index.mdx)

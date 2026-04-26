@@ -1,0 +1,94 @@
+# Tutoriel : Organisations et Agents
+
+Ce tutoriel explique comment structurer votre equipe d'agents IA avec les organisations Orchestrix.
+
+## Creer une Organisation
+
+### Templates Pre-configures
+
+Orchestrix propose trois templates de demarrage :
+
+| Template       | Agents | Cas d'usage                         |
+| -------------- | ------ | ----------------------------------- |
+| **Startup**    | 3-5    | Projets individuels ou petite equipe |
+| **Agence**     | 8-12   | Equipe moyenne multi-projet         |
+| **Enterprise** | 15-30+ | Grande organisation multi-equipe    |
+
+### Via l'API
+
+```bash
+POST /api/v1/organisations
+{
+  "name": "Mon Equipe IA",
+  "template": "startup"
+}
+```
+
+## L'Organigramme Interactif
+
+L'organigramme offre une vue hierarchique de votre organisation :
+
+- **Drag & Drop** : reorganisez la hierarchie visuellement
+- **Indicateurs temps reel** : statut de chaque agent (actif, en pause, occupe)
+- **Actions rapides** : clic droit pour editer, dupliquer ou supprimer un agent
+
+## Gestion des Agents
+
+### Roles Disponibles
+
+| Role         | Responsabilites                                    |
+| ------------ | -------------------------------------------------- |
+| **CEO**      | Vision strategique, arbitrage, budget global       |
+| **CTO**      | Architecture, choix technologiques                 |
+| **Director** | Coordination inter-equipes, reporting              |
+| **Manager**  | Gestion operationnelle, affectation des missions   |
+| **IC**       | Execution des missions, production de livrables    |
+
+### Creer un Agent
+
+```bash
+POST /api/v1/organisations/:orgId/agents
+{
+  "name": "Backend Developer",
+  "role": "ic",
+  "capabilities": ["typescript", "api-design", "testing"],
+  "reportsTo": "uuid-du-manager"
+}
+```
+
+### Profil d'un Agent
+
+Chaque agent dispose d'un profil detaille :
+
+- **Informations generales** : nom, role, chaine de commandement
+- **Capacites** : competences et outils disponibles
+- **Metriques** : missions completees, temps moyen, taux de reussite
+- **Historique** : journal des missions passees
+
+## Budget et Limites
+
+Configurez des budgets mensuels par agent pour controler les couts :
+
+```bash
+PATCH /api/v1/agents/:id
+{
+  "budgetMonthlyCents": 10000
+}
+```
+
+Alertes automatiques a 80%, 90% et 100% du budget.
+
+## Chaine de Commandement
+
+La chaine de commandement (`chainOfCommand`) determine :
+
+1. A qui un agent escalade en cas de blocage
+2. Qui peut approuver les actions critiques
+3. La visibilite des rapports et metriques
+
+## Bonnes Pratiques
+
+1. **Limitez la profondeur** de la hierarchie a 3-4 niveaux
+2. **Attribuez des capacites specifiques** a chaque agent pour eviter les doublons
+3. **Definissez des budgets realistes** et ajustez selon les metriques
+4. **Utilisez les templates** pour demarrer rapidement, puis personnalisez

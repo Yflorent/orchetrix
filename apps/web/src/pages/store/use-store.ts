@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  generateMockListings,
-  generateMockInstalled,
-  type MarketplaceListingItem,
-  type InstalledCapability,
-  type StoreFilters,
-  type StoreSortField,
-} from "./mock-data.js";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "../../lib/api.js";
+import type {
+  MarketplaceListingItem,
+  InstalledCapability,
+  StoreFilters,
+  StoreSortField,
+} from "./types.js";
 
 interface UseStoreParams {
   filters: StoreFilters;
@@ -26,43 +26,22 @@ interface UseStoreResult {
 const PAGE_SIZE = 12;
 
 export function useStore({ filters, sort }: UseStoreParams): UseStoreResult {
-  const [allListings, setAllListings] = useState<MarketplaceListingItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
-  const mockRef = useRef<MarketplaceListingItem[]>([]);
 
-  const fetchListings = useCallback(() => {
-    setLoading(true);
-
-    const params = new URLSearchParams();
-    if (filters.search) params.set("q", filters.search);
-    if (filters.categories?.length) params.set("category", filters.categories.join(","));
-    if (filters.pricing?.length) params.set("pricing", filters.pricing.join(","));
-    if (filters.minRating) params.set("minRating", String(filters.minRating));
-    if (filters.featured) params.set("featured", "true");
-
-    fetch(`/api/v1/marketplace/listings?${params}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<{ data: MarketplaceListingItem[] }>;
-      })
-      .then((data) => {
-        setAllListings(data.data);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!mockRef.current.length) {
-          mockRef.current = generateMockListings();
-        }
-        setAllListings(mockRef.current);
-        setLoading(false);
-      });
-  }, [filters]);
-
-  useEffect(() => {
-    fetchListings();
-    setPage(0);
-  }, [fetchListings]);
+  const { data: allListings = [], isLoading: loading, refetch } = useQuery({
+    queryKey: ["store-listings", filters],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filters.search) params.set("q", filters.search);
+      if (filters.categories?.length) params.set("category", filters.categories.join(","));
+      if (filters.pricing?.length) params.set("pricing", filters.pricing.join(","));
+      if (filters.minRating) params.set("minRating", String(filters.minRating));
+      if (filters.featured) params.set("featured", "true");
+      return apiFetch<{ data: MarketplaceListingItem[] }>(
+        `/api/v1/marketplace/listings?${params}`,
+      ).then((res) => res.data);
+    },
+  });
 
   const allFiltered = useMemo(() => {
     let result = [...allListings];
@@ -124,39 +103,18 @@ export function useStore({ filters, sort }: UseStoreParams): UseStoreResult {
     total: allFiltered.length,
     hasMore,
     loadMore: () => setPage((p) => p + 1),
-    refresh: fetchListings,
+    refresh: () => { setPage(0); refetch(); },
   };
 }
 
 export function useInstalledCapabilities() {
-  const [installed, setInstalled] = useState<InstalledCapability[]>([]);
-  const [loading, setLoading] = useState(true);
-  const mockListingsRef = useRef<MarketplaceListingItem[]>([]);
+  const { data: installed = [], isLoading: loading, refetch } = useQuery({
+    queryKey: ["store-installed"],
+    queryFn: () =>
+      apiFetch<{ data: InstalledCapability[] }>("/api/v1/marketplace/installed").then(
+        (res) => res.data,
+      ),
+  });
 
-  const fetchInstalled = useCallback(() => {
-    setLoading(true);
-
-    fetch("/api/v1/marketplace/installed")
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<{ data: InstalledCapability[] }>;
-      })
-      .then((data) => {
-        setInstalled(data.data);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!mockListingsRef.current.length) {
-          mockListingsRef.current = generateMockListings();
-        }
-        setInstalled(generateMockInstalled(mockListingsRef.current));
-        setLoading(false);
-      });
-  }, []);
-
-  useEffect(() => {
-    fetchInstalled();
-  }, [fetchInstalled]);
-
-  return { installed, loading, refresh: fetchInstalled };
+  return { installed, loading, refresh: () => { refetch(); } };
 }

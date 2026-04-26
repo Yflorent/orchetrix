@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
   Button,
+  Input,
   Textarea,
   Select,
   SelectContent,
@@ -30,6 +31,7 @@ interface AgentConfigTabProps {
 export function AgentConfigTab({ agent }: AgentConfigTabProps) {
   const queryClient = useQueryClient();
 
+  const [adapterType, setAdapterType] = useState(agent.adapterType ?? "mock");
   const [modelId, setModelId] = useState(agent.modelId ?? "");
   const [systemPrompt, setSystemPrompt] = useState(agent.systemPrompt ?? "");
   const [temperature, setTemperature] = useState(
@@ -38,6 +40,13 @@ export function AgentConfigTab({ agent }: AgentConfigTabProps) {
   const [maxTokens, setMaxTokens] = useState(
     agent.modelParams?.maxTokens ?? 4096,
   );
+  const [autoTrigger, setAutoTrigger] = useState(
+    agent.pulseConfig?.autoTriggerOnAssign ?? false,
+  );
+  const initialApiKey = (agent.adapterConfig as Record<string, unknown>)?.apiKey as
+    | string
+    | undefined;
+  const [apiKey, setApiKey] = useState(initialApiKey ?? "");
 
   const mutation = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
@@ -50,30 +59,85 @@ export function AgentConfigTab({ agent }: AgentConfigTabProps) {
     },
   });
 
+  const pulseMutation = useMutation({
+    mutationFn: (patch: { autoTriggerOnAssign: boolean }) =>
+      apiFetch(`/api/v1/agents/${agent.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pulseConfig: patch }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agent", agent.id] });
+    },
+  });
+
+  const handleAutoTriggerToggle = useCallback(
+    (next: boolean) => {
+      setAutoTrigger(next);
+      pulseMutation.mutate({ autoTriggerOnAssign: next });
+    },
+    [pulseMutation],
+  );
+
   const handleSave = useCallback(() => {
+    const baseConfig = (agent.adapterConfig as Record<string, unknown>) ?? {};
+    const nextAdapterConfig = { ...baseConfig };
+    if (apiKey) {
+      nextAdapterConfig.apiKey = apiKey;
+    } else {
+      delete nextAdapterConfig.apiKey;
+    }
+    if (modelId) nextAdapterConfig.model = modelId;
+
     mutation.mutate({
+      adapterType,
       modelId: modelId || null,
       systemPrompt: systemPrompt || null,
       modelParams: { temperature, maxTokens },
+      adapterConfig: nextAdapterConfig,
     });
-  }, [mutation, modelId, systemPrompt, temperature, maxTokens]);
+  }, [mutation, adapterType, modelId, systemPrompt, temperature, maxTokens, apiKey, agent.adapterConfig]);
 
   const hasChanges =
+    adapterType !== (agent.adapterType ?? "mock") ||
     modelId !== (agent.modelId ?? "") ||
     systemPrompt !== (agent.systemPrompt ?? "") ||
     temperature !== (agent.modelParams?.temperature ?? 0.7) ||
-    maxTokens !== (agent.modelParams?.maxTokens ?? 4096);
+    maxTokens !== (agent.modelParams?.maxTokens ?? 4096) ||
+    apiKey !== (initialApiKey ?? "");
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Modele LLM</CardTitle>
+          <CardTitle>Provider & modèle LLM</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
-              Modele
+              Provider
+            </label>
+            <Select value={adapterType} onValueChange={setAdapterType}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="mock">Mock (démo — aucune clé requise)</SelectItem>
+                <SelectItem value="claude">Claude (Anthropic)</SelectItem>
+                <SelectItem value="codex">OpenAI (GPT)</SelectItem>
+                <SelectItem value="gemini">Gemini (Google)</SelectItem>
+                <SelectItem value="http">HTTP générique</SelectItem>
+              </SelectContent>
+            </Select>
+            {adapterType === "mock" && (
+              <p className="text-xs text-[var(--color-text-tertiary)] mt-1.5">
+                Mode démo : l&apos;agent retourne une réponse bidon. Passe à Claude
+                ou OpenAI pour faire de vrais appels LLM.
+              </p>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
+              Modèle
             </label>
             <Select value={modelId} onValueChange={setModelId}>
               <SelectTrigger>
@@ -88,6 +152,34 @@ export function AgentConfigTab({ agent }: AgentConfigTabProps) {
               </SelectContent>
             </Select>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Clé API ({agent.adapterType})</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Input
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={
+              agent.adapterType === "claude"
+                ? "sk-ant-…"
+                : agent.adapterType === "codex"
+                  ? "sk-…"
+                  : agent.adapterType === "gemini"
+                    ? "AIza…"
+                    : "Clé spécifique au provider"
+            }
+            autoComplete="off"
+          />
+          <p className="text-xs text-[var(--color-text-tertiary)]">
+            Optionnelle. Si vide, le serveur retombe sur les variables d&apos;environnement
+            (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>,{" "}
+            <code>GOOGLE_API_KEY</code>).
+          </p>
         </CardContent>
       </Card>
 
@@ -158,6 +250,38 @@ export function AgentConfigTab({ agent }: AgentConfigTabProps) {
               <span>128K</span>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Automatisation des pulses</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoTrigger}
+              onChange={(e) => handleAutoTriggerToggle(e.target.checked)}
+              disabled={pulseMutation.isPending}
+              className="mt-0.5 w-4 h-4 accent-[var(--color-border-focus)]"
+            />
+            <div className="flex-1">
+              <div className="text-sm font-medium text-[var(--color-text-primary)]">
+                Déclencher automatiquement un pulse à l&apos;assignation d&apos;une mission
+              </div>
+              <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">
+                Quand activé, cet agent lance un pulse dès qu&apos;une mission lui est
+                assignée (création ou réassignation). Désactivé par défaut pour éviter
+                les coûts API imprévus.
+              </p>
+              {pulseMutation.isError && (
+                <p className="text-xs text-red-600 mt-1">
+                  Erreur lors de la mise à jour.
+                </p>
+              )}
+            </div>
+          </label>
         </CardContent>
       </Card>
 

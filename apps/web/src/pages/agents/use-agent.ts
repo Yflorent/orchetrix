@@ -1,50 +1,123 @@
-import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AgentDetail } from "@orchestrix/shared";
+import { apiFetch } from "../../lib/api.js";
 
-interface UseAgentResult {
-  agent: AgentDetail | null;
-  loading: boolean;
-  error: string | null;
+export interface AgentCapaciteItem {
+  capaciteId: string;
+  config: Record<string, unknown>;
+  pinVersion: boolean;
+  installedAt: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  type: string;
+  category: string | null;
+  version: string;
+  icon: string | null;
 }
 
-export function useAgent(id: string | undefined): UseAgentResult {
-  const [agent, setAgent] = useState<AgentDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export interface AgentKnowledgeItem {
+  shareId: string;
+  documentId: string;
+  permission: string;
+  createdAt: string;
+  title: string;
+  slug: string;
+  sourceType: string;
+  summary: string | null;
+  status: string;
+  chunkCount: number;
+}
 
-  useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      setError("Identifiant agent manquant");
-      return;
-    }
+export function useAgent(id: string | undefined) {
+  const queryClient = useQueryClient();
+  const { data: agent = null, isLoading: loading, error } = useQuery({
+    queryKey: ["agent", id],
+    queryFn: () => apiFetch<AgentDetail>(`/api/v1/agents/${id}`),
+    enabled: !!id,
+  });
 
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
+  const updatePulseConfig = useMutation({
+    mutationFn: (patch: Partial<AgentDetail["pulseConfig"]>) =>
+      apiFetch<AgentDetail>(`/api/v1/agents/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pulseConfig: patch }),
+      }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["agent", id], next);
+    },
+  });
 
-    fetch(`/api/v1/agents/${id}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Erreur ${res.status}`);
-        return res.json() as Promise<AgentDetail>;
-      })
-      .then((data) => {
-        if (!cancelled) {
-          setAgent(data);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Erreur inconnue");
-          setLoading(false);
-        }
-      });
+  return {
+    agent,
+    loading,
+    error: error ? (error instanceof Error ? error.message : "Erreur inconnue") : null,
+    updatePulseConfig,
+  };
+}
 
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+export function useAgentCapacites(agentId: string | undefined) {
+  const queryClient = useQueryClient();
+  const queryKey = ["agent-capacites", agentId];
 
-  return { agent, loading, error };
+  const { data: capacites = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: () =>
+      apiFetch<{ data: AgentCapaciteItem[] }>(`/api/v1/agents/${agentId}/capacites`).then(
+        (r) => r.data,
+      ),
+    enabled: !!agentId,
+  });
+
+  const assign = useMutation({
+    mutationFn: (capaciteId: string) =>
+      apiFetch(`/api/v1/agents/${agentId}/capacites`, {
+        method: "POST",
+        body: JSON.stringify({ capaciteId }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
+  const remove = useMutation({
+    mutationFn: (capaciteId: string) =>
+      apiFetch(`/api/v1/agents/${agentId}/capacites/${capaciteId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
+  return { capacites, isLoading, assign, remove };
+}
+
+export function useAgentKnowledge(agentId: string | undefined) {
+  const queryClient = useQueryClient();
+  const queryKey = ["agent-knowledge", agentId];
+
+  const { data: documents = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: () =>
+      apiFetch<{ data: AgentKnowledgeItem[] }>(`/api/v1/agents/${agentId}/knowledge`).then(
+        (r) => r.data,
+      ),
+    enabled: !!agentId,
+  });
+
+  const share = useMutation({
+    mutationFn: ({ documentId, permission = "read" }: { documentId: string; permission?: string }) =>
+      apiFetch(`/api/v1/agents/${agentId}/knowledge`, {
+        method: "POST",
+        body: JSON.stringify({ documentId, permission }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
+  const unshare = useMutation({
+    mutationFn: (shareId: string) =>
+      apiFetch(`/api/v1/agents/${agentId}/knowledge/${shareId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
+  return { documents, isLoading, share, unshare };
 }

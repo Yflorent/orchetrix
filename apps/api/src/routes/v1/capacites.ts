@@ -9,12 +9,14 @@ import {
   capaciteDependencies,
 } from "@orchestrix/db";
 import { authenticate } from "../../middleware/auth.js";
-import { tenantContext } from "../../middleware/tenant.js";
+import { resolveDefaultOrgId, tenantContext } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validation.js";
 import { ApiError } from "../../errors/index.js";
+import { auditWrite } from "../../middleware/audit-write.js";
 import { BUILTIN_TEMPLATES, getTemplate, generateSdkScaffold } from "../../services/capacite-templates.js";
 
 const router = Router();
+router.param("orgId", resolveDefaultOrgId);
 
 // --- Zod schemas ---
 
@@ -36,8 +38,9 @@ const createCapaciteSchema = z.object({
   slug: z.string().min(1).max(100).regex(/^[a-z0-9-]+$/),
   description: z.string().optional(),
   version: z.string().regex(semverRegex).default("1.0.0"),
-  type: z.enum(["custom", "tool", "knowledge", "integration", "template"]).default("custom"),
+  type: z.enum(["custom", "tool", "knowledge", "integration", "template", "skill"]).default("custom"),
   category: z.string().max(100).optional(),
+  body: z.string().max(100_000).optional(),
   configSchema: z.record(z.string(), z.unknown()).optional(),
   sourceUrl: z.string().url().optional(),
   icon: z.string().max(10).optional(),
@@ -47,8 +50,9 @@ const createCapaciteSchema = z.object({
 const updateCapaciteSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().optional(),
-  type: z.enum(["custom", "tool", "knowledge", "integration", "template"]).optional(),
+  type: z.enum(["custom", "tool", "knowledge", "integration", "template", "skill"]).optional(),
   category: z.string().max(100).nullable().optional(),
+  body: z.string().max(100_000).nullable().optional(),
   configSchema: z.record(z.string(), z.unknown()).nullable().optional(),
   sourceUrl: z.string().url().nullable().optional(),
   icon: z.string().max(10).nullable().optional(),
@@ -122,9 +126,10 @@ router.post(
   "/organisations/:orgId/capacites",
   validate({ params: orgScopedParams, body: createCapaciteSchema }),
   tenantContext,
+  auditWrite("capacite"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
-    const { name, slug, description, version, type, category, configSchema, sourceUrl, icon, isPublic } = req.body;
+    const { name, slug, description, version, type, category, body, configSchema, sourceUrl, icon, isPublic } = req.body;
     const db = getDatabase();
 
     const existing = await db
@@ -150,6 +155,7 @@ router.post(
           name,
           slug,
           description: description ?? null,
+          body: body ?? null,
           version,
           type,
           category: category ?? null,
@@ -252,6 +258,7 @@ router.get(
 router.patch(
   "/capacites/:id",
   validate({ params: capaciteIdParams, body: updateCapaciteSchema }),
+  auditWrite("capacite"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -259,12 +266,13 @@ router.patch(
     const [existing] = await db.select().from(capacites).where(eq(capacites.id, id)).limit(1);
     if (!existing) throw ApiError.notFound("CAPACITE_NOT_FOUND", "Capacite not found");
 
-    const { name, description, type, category, configSchema, sourceUrl, icon, isPublic, deprecated } = req.body;
+    const { name, description, type, category, body, configSchema, sourceUrl, icon, isPublic, deprecated } = req.body;
     const updates: Record<string, unknown> = { updatedAt: new Date() };
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = description;
     if (type !== undefined) updates.type = type;
     if (category !== undefined) updates.category = category;
+    if (body !== undefined) updates.body = body;
     if (configSchema !== undefined) updates.configSchema = configSchema;
     if (sourceUrl !== undefined) updates.sourceUrl = sourceUrl;
     if (icon !== undefined) updates.icon = icon;
@@ -280,6 +288,7 @@ router.patch(
 router.delete(
   "/capacites/:id",
   validate({ params: capaciteIdParams }),
+  auditWrite("capacite"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -319,6 +328,7 @@ router.get(
 router.post(
   "/capacites/:id/versions",
   validate({ params: capaciteIdParams, body: createVersionSchema }),
+  auditWrite("capacite_version"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -366,6 +376,7 @@ router.post(
 router.post(
   "/capacites/:id/versions/:versionId/publish",
   validate({ params: versionIdParams }),
+  auditWrite("capacite_version", "publish"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { id, versionId } = req.params as { id: string; versionId: string };
@@ -459,6 +470,7 @@ router.get(
 router.post(
   "/capacites/:id/dependencies",
   validate({ params: capaciteIdParams, body: addDependencySchema }),
+  auditWrite("capacite_dependency"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const id = req.params.id as string;
@@ -525,6 +537,7 @@ router.post(
 router.delete(
   "/capacites/:id/dependencies/:depId",
   validate({ params: depIdParams }),
+  auditWrite("capacite_dependency"),
   async (req: Request, res: Response) => {
     const db = getDatabase();
     const { id, depId } = req.params as { id: string; depId: string };
@@ -609,6 +622,7 @@ router.post(
   "/organisations/:orgId/capacites/import",
   validate({ params: orgScopedParams, body: importCapaciteSchema }),
   tenantContext,
+  auditWrite("capacite", "import"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const { format, data } = req.body;
@@ -717,6 +731,7 @@ router.post(
   "/organisations/:orgId/capacites/bulk-export",
   validate({ params: orgScopedParams }),
   tenantContext,
+  auditWrite("capacite", "bulk_export"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const format = (req.query.format as string) === "yaml" ? "yaml" : "json";
@@ -952,6 +967,7 @@ router.post(
     }),
   }),
   tenantContext,
+  auditWrite("capacite", "from_template"),
   async (req: Request, res: Response) => {
     const orgId = req.organisationId!;
     const { templateSlug, name, slug, config } = req.body;
@@ -1030,6 +1046,7 @@ router.post(
       templateSlug: z.string().optional(),
     }),
   }),
+  auditWrite("capacite", "scaffold"),
   async (req: Request, res: Response) => {
     const { name, slug, type, templateSlug } = req.body;
 

@@ -6,6 +6,7 @@ import { GanttTimeline } from "@orchestrix/ui/gantt-timeline";
 import type { GanttMission } from "@orchestrix/shared";
 import { pageTransition } from "@orchestrix/ui/animations";
 import { apiFetch } from "../../lib/api.js";
+import { useCurrentOrgId } from "../../lib/org-context.js";
 
 interface MissionListResponse {
   data: Array<{
@@ -30,12 +31,13 @@ interface WorkflowResponse {
 }
 
 function useTimelineMissions() {
+  const orgId = useCurrentOrgId();
   return useQuery({
-    queryKey: ["timeline-missions"],
+    queryKey: ["timeline-missions", orgId],
     queryFn: async (): Promise<GanttMission[]> => {
       const [missionsRes, workflow] = await Promise.all([
-        apiFetch<MissionListResponse>("/api/v1/organisations/default/missions?limit=100"),
-        apiFetch<WorkflowResponse>("/api/v1/organisations/default/workflow"),
+        apiFetch<MissionListResponse>(`/api/v1/organisations/${orgId}/missions?limit=100`),
+        apiFetch<WorkflowResponse>(`/api/v1/organisations/${orgId}/workflow`),
       ]);
       const agentMap = new Map(
         workflow.agents.map((a) => [a.id, { id: a.id, name: a.name, icon: a.icon }]),
@@ -82,7 +84,7 @@ export function MissionTimelinePage() {
   const selected = missions.find((m) => m.id === selectedId);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)]">
+    <div className="min-h-screen bg-[var(--color-bg-primary)]">
       {/* Header */}
       <header className="sticky top-0 z-20 bg-[var(--color-bg-elevated)] border-b border-[var(--color-border)]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">

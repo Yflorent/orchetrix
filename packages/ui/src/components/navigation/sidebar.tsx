@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
 import type { NavItem } from "./mobile-drawer.js";
 
@@ -21,6 +21,20 @@ export function Sidebar({
   header,
   footer,
 }: SidebarProps) {
+  // Children are expanded by default so the user doesn't have to click a
+  // section just to discover what's inside. They can collapse any section
+  // via the chevron; state is kept in memory for the session.
+  const [manuallyCollapsed, setManuallyCollapsed] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const toggleSection = (href: string) =>
+    setManuallyCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(href)) next.delete(href);
+      else next.add(href);
+      return next;
+    });
+
   return (
     <aside
       className={cn(
@@ -44,49 +58,92 @@ export function Sidebar({
           const isActive =
             currentPath === item.href ||
             item.children?.some((c) => currentPath === c.href);
+          const hasChildren = !!item.children && item.children.length > 0;
+          const isCollapsedSection = manuallyCollapsed.has(item.href);
+          const showChildren =
+            !collapsed && hasChildren && !isCollapsedSection;
 
           return (
-            <div key={item.href}>
-              <button
-                onClick={() => onNavigate(item.href)}
-                title={collapsed ? item.label : undefined}
+            <div key={item.href} className="px-2 mb-0.5">
+              <div
                 className={cn(
-                  "w-full flex items-center gap-3 text-sm font-medium transition-colors",
-                  collapsed
-                    ? "justify-center px-2 py-3"
-                    : "px-4 py-2.5",
+                  "relative group w-full flex items-center text-sm transition-colors rounded-md",
+                  collapsed ? "justify-center px-2 py-2" : "pl-3 pr-1.5 py-1.5",
                   isActive
-                    ? "bg-[var(--color-surface-active)] text-[var(--color-text-primary)]"
+                    ? "bg-[var(--color-surface-active)] text-[var(--color-text-primary)] font-medium"
                     : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]",
                 )}
               >
-                <span className="w-5 h-5 flex-shrink-0 relative">
-                  {item.icon}
-                  {item.badge != null && item.badge > 0 && (
-                    <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
-                      {item.badge > 99 ? "99+" : item.badge}
-                    </span>
+                {isActive && !collapsed && (
+                  <span
+                    aria-hidden
+                    className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[var(--color-border-focus)]"
+                  />
+                )}
+                <button
+                  onClick={() => onNavigate(item.href)}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    "flex items-center gap-2.5 flex-1 min-w-0",
+                    collapsed && "justify-center",
                   )}
-                </span>
-                {!collapsed && <span>{item.label}</span>}
-              </button>
-
-              {!collapsed && item.children && isActive && (
-                <div className="ml-8 border-l border-[var(--color-border)]">
-                  {item.children.map((child) => (
-                    <button
-                      key={child.href}
-                      onClick={() => onNavigate(child.href)}
+                >
+                  <span className="w-4 h-4 flex-shrink-0 relative text-current opacity-90">
+                    {item.icon}
+                    {item.badge != null && item.badge > 0 && (
+                      <span className="absolute -top-1 -right-2 min-w-[14px] h-3.5 px-1 flex items-center justify-center rounded-full bg-[var(--color-danger)] text-white text-[9px] font-semibold leading-none">
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    )}
+                  </span>
+                  {!collapsed && <span className="truncate text-left">{item.label}</span>}
+                </button>
+                {!collapsed && hasChildren && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSection(item.href);
+                    }}
+                    aria-label={isCollapsedSection ? "Déplier" : "Replier"}
+                    className="ml-0.5 p-0.5 rounded text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 data-[expanded=true]:opacity-60"
+                    data-expanded={!isCollapsedSection}
+                  >
+                    <svg
                       className={cn(
-                        "w-full text-left px-4 py-1.5 text-sm transition-colors",
-                        currentPath === child.href
-                          ? "text-[var(--color-text-primary)] font-medium"
-                          : "text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]",
+                        "w-3 h-3 transition-transform",
+                        isCollapsedSection ? "-rotate-90" : "rotate-0",
                       )}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
                     >
-                      {child.label}
-                    </button>
-                  ))}
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {showChildren && (
+                <div className="mt-0.5 ml-[22px] pl-3 border-l border-[var(--color-border)] space-y-0.5">
+                  {item.children!.map((child) => {
+                    const childActive = currentPath === child.href;
+                    return (
+                      <button
+                        key={child.href}
+                        onClick={() => onNavigate(child.href)}
+                        className={cn(
+                          "w-full text-left px-2 py-1 text-[13px] rounded transition-colors",
+                          childActive
+                            ? "text-[var(--color-text-primary)] font-medium bg-[var(--color-surface-hover)]"
+                            : "text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)]",
+                        )}
+                      >
+                        {child.label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

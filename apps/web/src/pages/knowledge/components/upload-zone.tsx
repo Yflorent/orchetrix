@@ -58,7 +58,7 @@ export function UploadZone({ onUpload }: UploadZoneProps) {
         onDrop={handleDrop}
         className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-all ${
           isDragging
-            ? "border-primary-500 bg-primary-50"
+            ? "border-[var(--color-border-focus)] bg-[var(--color-info-bg)]"
             : "border-[var(--color-border)] hover:border-[var(--color-border-hover)]"
         }`}
       >
@@ -79,7 +79,7 @@ export function UploadZone({ onUpload }: UploadZoneProps) {
         </svg>
         <p className="text-sm text-[var(--color-text-secondary)] mb-1">
           Glissez vos fichiers ici ou{" "}
-          <label className="text-primary-600 hover:text-primary-700 cursor-pointer underline">
+          <label className="text-[var(--color-border-focus)] hover:text-[var(--color-border-focus)] cursor-pointer underline">
             parcourez
             <input
               type="file"

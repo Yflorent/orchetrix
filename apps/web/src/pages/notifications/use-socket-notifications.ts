@@ -55,14 +55,20 @@ export function useSocketNotifications(options: UseSocketNotificationsOptions = 
 
     socket.on("notification:new", (payload: NotificationPayload) => {
       queryClient.setQueryData(QUERY_KEY, (old: unknown) => {
+        const data = (payload.data as Record<string, unknown>) ?? {};
+        const rawSeverity = typeof data.severity === "string" ? data.severity : "info";
+        const severity: NotificationItem["severity"] =
+          rawSeverity === "warning" || rawSeverity === "critical" || rawSeverity === "success"
+            ? rawSeverity
+            : "info";
         const item: NotificationItem = {
           id: payload.id,
           organisationId: payload.organisationId,
           type: payload.type as NotificationItem["type"],
-          severity: "info",
+          severity,
           title: payload.title,
           body: payload.body,
-          data: (payload.data as Record<string, unknown>) ?? {},
+          data,
           recipientUserId: payload.recipientUserId,
           recipientAgentId: payload.recipientAgentId,
           agentName: null,

@@ -10,6 +10,9 @@ export const capacites = pgTable('capacites', {
   name: varchar('name', { length: 255 }).notNull(),
   slug: varchar('slug', { length: 100 }).notNull(),
   description: text('description'),
+  // Long-form markdown body — used by type='skill' capacites as SKILL.md
+  // content materialised at pulse time for `claude --add-dir`.
+  body: text('body'),
   version: varchar('version', { length: 50 }).notNull().default('1.0.0'),
   type: varchar('type', { length: 50 }).notNull().default('custom'),
   category: varchar('category', { length: 100 }),
@@ -140,4 +143,17 @@ export const marketplaceInstallations = pgTable('marketplace_installations', {
   index('idx_marketplace_install_org').on(table.organisationId),
   index('idx_marketplace_install_cap').on(table.capaciteId),
   index('idx_marketplace_install_status').on(table.organisationId, table.status),
+]);
+
+export const capaciteDependencies = pgTable('capacite_dependencies', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  capaciteId: uuid('capacite_id').notNull().references(() => capacites.id, { onDelete: 'cascade' }),
+  dependsOnId: uuid('depends_on_id').notNull().references(() => capacites.id, { onDelete: 'cascade' }),
+  versionConstraint: varchar('version_constraint', { length: 100 }),
+  optional: boolean('optional').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('uq_capacite_dep').on(table.capaciteId, table.dependsOnId),
+  index('idx_capacite_dep_cap').on(table.capaciteId),
+  index('idx_capacite_dep_depends').on(table.dependsOnId),
 ]);
